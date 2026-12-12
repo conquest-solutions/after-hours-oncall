@@ -1,0 +1,16 @@
+# Secrets and local config
+.dev.vars
+.env
+*.env
+*.pem
+secrets/
+
+# Exports, recordings, call data
+exports/
+*.wav
+3cx-export-*/
+
+# Node / Wrangler
+node_modules/
+.wrangler/
+dist/
