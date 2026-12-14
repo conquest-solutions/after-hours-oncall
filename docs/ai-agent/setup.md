@@ -96,3 +96,6 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
 - Open: a declined or unanswered emergency transfer should not end in a voicemail box. At cutover, check what ext 5000
   does on busy/no answer, and whether a tech's mobile voicemail picking up shows as "Answered" in the call log
   (if so, the Worker can't tell it from a real answer; consider a minimum talk time).
+- 11:06 call (normal request, "my foot hurts"): the agent judged it junk, used the v5 spam line "Please call back during
+  business hours" and hung up after two questions. Fix: prompt v6. Never tell a caller to call back or end early; every
+  caller gets the full questions, a read-back and a ticket; sales/wrong numbers still get a message taken.
