@@ -8,7 +8,7 @@ Cloudflare Worker. Every 2 minutes it turns each call the 3CX AI agent handled i
 1. Gets a 3CX token (System Owner, so the Worker must call from a whitelisted IP range).
 2. Reads `Recordings` where `ToDn` = the AI agent extension (`AI_AGENT_EXT`) from the last `LOOKBACK_HOURS`.
 3. Skips calls already handled (KV `done:<recordingId>`, or `dry:<recordingId>` in dry run).
-4. Waits for the call to end and for its transcript (up to `TRANSCRIPT_WAIT_MIN`; after that it opens a
+4. Waits for the call to end and for its transcript (up to `TRANSCRIPT_WAIT_MIN`, 2 min; after that it opens a
    High ticket that says "listen to the recording").
 5. Reads `CallHistoryView` for the caller's number to see whether a person answered after the hand-off
    (anything answered other than the AI agent and `IGNORE_DNS`).

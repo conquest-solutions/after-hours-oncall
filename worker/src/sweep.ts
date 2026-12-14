@@ -70,7 +70,7 @@ async function handle(
   const ended = new Date(rec.EndTime);
   const ageMin = (now.getTime() - ended.getTime()) / 60_000;
   const transcript = rec.Transcription?.trim() || null;
-  if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 20)) {
+  if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 2)) {
     return { recordingId: rec.Id, action: "waiting", detail: "transcript not ready" };
   }
 
