@@ -21,6 +21,9 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] Parse the `2026` tab (tech column only; Joe Walsh 3002, Tim Nguyen 3003, Charles Loudermilk 3004, Patrick Page 3006,
       Tom Rowlinson 3001, Dylan Merry 3007).
 - [ ] Create ring group "On-Call" (e.g. 8010): the tech as its one member, about 30 s, no answer → queue 8006, never voicemail. Needs approval.
+- [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
+      the member's own forwarding. Put 3000 in the ring group, call it, let it ring: it must go to 8006, not 3000's voicemail.
+      Also set ext 5000 to forward every call straight to the ring group/8006, so 5000's own voicemail never answers.
 - [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
 - [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure the tech is the
       ring group's member, logged in to queues and Available. The Worker fixes these itself and notes it in Slack. It only
