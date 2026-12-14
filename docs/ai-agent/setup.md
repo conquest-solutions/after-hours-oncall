@@ -103,3 +103,7 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
   before v6.2 was saved; the prompt loads at call start), read the word "Summary" aloud, skipped the closing line
   ("Thanks, John. Have a good evening.") and then asked "Are you still there?". Fix: prompt v7 — one question per item,
   plain-sentence read-back, an exact ticket closing ("our team will respond during normal business hours"), end after goodbye.
+- 11:14 call: the caller answered ahead of the questions. The agent invented an email (never given), "starting yesterday",
+  and blended digits into the callback number; it also ran all the 3a questions together without waiting.
+  Joe: keep it brief; no device/system/error/start-time questions. Fix: prompt v8/v8.1 — one "Briefly, what's going on?"
+  question, short ticket closing, no read-back, never make up details, never guess an email.
