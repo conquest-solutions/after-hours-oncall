@@ -30,6 +30,9 @@ Admin → Integrations → AI → **Add Agent → Personal Assistant**
   - Block Call → telemarketing, robocalls
 - **Options:** Non Responsive → voicemail 5000 (or end the call); **AI unavailable → 8007**.
 - **AI Prompt → Customize Prompt:** paste `instructions.md` (between the `---` lines).
+- **Block the agent from dialing out:** in Outbound Rules, make sure no rule lets the agent's extension (8100) place external
+  calls, including 911/933. The agent should only ever transfer to its "Assistant For" extension. (In the first test,
+  the agent transferred a caller to 911.)
 
 For the test, an emergency transfer must reach **ext 3000**, not the real on-call path. Ext 5000 is the live answering-service
 extension, so don't change its forwarding for the test. Either point the urgent action somewhere else, or use a separate test extension.
