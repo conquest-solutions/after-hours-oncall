@@ -9,7 +9,7 @@
   "observability": { "enabled": true },
   "kv_namespaces": [
     // Create with: npx wrangler kv namespace create STATE  (then paste the id here)
-    { "binding": "STATE", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "STATE", "id": "77094c6f4ca44150bdc18c72e254f915" }
   ],
   "vars": {
     "DRY_RUN": "1",
