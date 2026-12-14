@@ -43,7 +43,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
                      │ ▶ TICKET Urgent + texts to the team; paging calls start at the end of quiet hours
                      ▼
               ext 5000 forwarding (set by the Worker):
-                weekend/holiday shift → on-call tech's MOBILE (~30 s) → no answer → 8006
+                weekend/holiday shift → on-call tech's MOBILE (~18 s, shorter than carrier voicemail) → no answer/busy/declined → 8006
                 weeknight             → 8006
                      ▼
               8006 managers (as configured) → Matt Teli's mobile
@@ -98,9 +98,13 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 
 ## Settings in 3CX (at cutover)
 - AI agent: no DID of its own (8002's after-hours route reaches it). Call Recording on. Spam → End Call.
-  AI unavailable → 8007 (today's menu). Non-responsive → end the call / voicemail 5000. Customize Prompt = `docs/ai-agent/instructions.md`.
+  AI unavailable → 8007 (today's menu). Non-responsive → end the call. Customize Prompt = `docs/ai-agent/instructions.md`.
 - Notify Boss email → a heads-up mailbox, **not** support@. The Worker creates the tickets, so there are no duplicates.
-- Ext 5000: recording on (all calls); forwarding managed by the Worker.
+- Ext 5000: recording on (all calls); forwarding managed by the Worker. Every busy / no-answer / not-registered route
+  goes on to 8006, never to a voicemail box.
+- **No individual extension voicemail in the after-hours path.** A declined or ignored ring moves to the next person;
+  the Worker treats a voicemail leg as not answered, and a short answered external leg (under ~20 s, likely a mobile's
+  voicemail) as not answered too.
 - Recording on for 8006 and every manager's and tech's extension (all calls). Today it's **off** on 8003/8005/8006.
 - 8002 after-hours and holiday destination → the AI agent.
 
