@@ -1,3 +1,4 @@
+import type { AcceloIssue } from "./cbsi";
 import type { Env } from "./env";
 
 export interface Affiliation {
@@ -88,6 +89,24 @@ export class Accelo implements AcceloDirectory {
   searchCompanies(text: string) {
     const q = new URLSearchParams({ _search: text, _fields: "id,name,phone", _filters: "standing(active)", _limit: "10" });
     return this.call<Company[]>("GET", `companies?${q}`);
+  }
+
+  /** Tickets submitted after `unixSec`, oldest first, with descriptions. Up to 500. */
+  async issuesSince(unixSec: number): Promise<AcceloIssue[]> {
+    const out: AcceloIssue[] = [];
+    for (let page = 0; page < 5; page++) {
+      const q = new URLSearchParams({
+        _filters: `date_submitted_after(${Math.floor(unixSec)})`,
+        _fields: "id,title,date_submitted,description",
+        _order_by: "date_submitted",
+        _limit: "100",
+        _page: String(page),
+      });
+      const batch = (await this.call<AcceloIssue[]>("GET", `issues?${q}`)) ?? [];
+      out.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return out;
   }
 
   async createIssue(i: NewIssue): Promise<string> {

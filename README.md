@@ -3,7 +3,7 @@
 Replaces Conquest Solutions' outside answering service with a 3CX AI agent, direct on-call routing and automatic Accelo tickets.
 
 - **PBX:** `csatlanta.ga.3cx.us` (3CX V20 U10A, AI Edition), Telnyx trunk
-- **Status:** design done; Worker ticket sweep written (dry run, [`worker/`](worker/README.md)). Next: the no-code AI agent test on 770-299-4626, then on-call sync and paging
+- **Status:** design done; Worker ticket sweep written (dry run, [`worker/`](worker/README.md)). A separate Worker, `conquest-cbsi-relay`, relays CBSI answering-service tickets to #it-team (it replaced the Pipedream/TommyBot relay on 2026-12-14). Next: the no-code AI agent test on 770-299-4626, then on-call sync and paging
 
 ## How it works (short)
 1. After hours, 770-953-2500 → 8002 → **3CX AI agent**. It collects name, company, callback number, email and the problem.
