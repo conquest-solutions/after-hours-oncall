@@ -12,6 +12,16 @@ const LABEL: Record<Classification["outcome"], string> = {
   spam: "Spam",
 };
 
+/** What the caller decided about an emergency, in plain words. */
+const EMERGENCY_NOTE: Record<Classification["outcome"], string> = {
+  emergency_answered: "caller said YES and accepted the after-hours rate; transferred and answered",
+  emergency_unanswered: "caller said YES and accepted the after-hours rate; NO ONE ANSWERED the transfer",
+  rate_declined: "caller asked for an emergency but DECLINED the after-hours rate; not transferred",
+  rate_unconfirmed: "caller asked for an emergency, but the after-hours rate was never confirmed; not transferred",
+  non_emergency: "caller said NOT an emergency",
+  spam: "n/a",
+};
+
 export interface TicketInput {
   recordingId: number;
   startedAt: string | null;
@@ -38,6 +48,7 @@ export function ticketBody(t: TicketInput): string {
     `Opened automatically from an after-hours call to the AI receptionist.`,
     ``,
     line("Outcome", LABEL[t.cls.outcome]),
+    line("Emergency", d ? EMERGENCY_NOTE[t.cls.outcome] : null),
     line("Call time", easternTime(t.startedAt)),
     line("Called from (reference only, not used for matching)", t.callerId),
     line("Name", d?.caller_name),

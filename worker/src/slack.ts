@@ -18,7 +18,10 @@ export interface EmergencyAlert {
 
 export function isEmergency(cls: Classification): boolean {
   return (
-    cls.outcome === "emergency_answered" || cls.outcome === "emergency_unanswered" || cls.outcome === "rate_unconfirmed"
+    cls.outcome === "emergency_answered" ||
+    cls.outcome === "emergency_unanswered" ||
+    cls.outcome === "rate_unconfirmed" ||
+    cls.outcome === "rate_declined"
   );
 }
 
@@ -27,6 +30,8 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const head =
     a.cls.outcome === "emergency_unanswered"
       ? "<!here> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
+      : a.cls.outcome === "rate_declined"
+        ? ":information_source: *Caller asked for an emergency but DECLINED the after-hours rate* (no transfer; normal ticket)."
       : a.cls.outcome === "rate_unconfirmed"
         ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
         : ":rotating_light: *After-hours emergency* (answered by on-call)";

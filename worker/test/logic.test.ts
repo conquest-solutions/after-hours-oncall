@@ -6,6 +6,7 @@ import { matchCaller } from "../src/match";
 import { humanAnswered, talkSeconds, type CallSegment } from "../src/pbx";
 import { dashedTail, last10, samePhone } from "../src/phone";
 import { emergencyMessage } from "../src/slack";
+import { ticketBody } from "../src/ticket";
 
 const details = (over: Partial<CallDetails> = {}): CallDetails => ({
   title: "Server down",
@@ -145,6 +146,23 @@ describe("matchCaller", () => {
     const dir = fakeDir([], [{ id: "12", name: "Acme Widgets Inc", phone: "" }]);
     const m = await matchCaller(dir, { callbackNumber: null, email: null, name: null, company: "Acme" }, ph);
     expect(m).toMatchObject({ method: "placeholder", companyId: "999" });
+  });
+});
+
+describe("declined emergency is noted", () => {
+  const match = { method: "placeholder" as const, companyId: "999", companyName: "X", affiliationId: "9990", contactName: null };
+  it("in the ticket and in Slack", () => {
+    const d = details({ emergency_requested: true, rate_accepted: false });
+    const cls = classify(d, false);
+    const body = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx" });
+    expect(body).toContain("Emergency: caller asked for an emergency but DECLINED the after-hours rate");
+    const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, ticketId: null, ticketUrl: null });
+    expect(text).toContain("DECLINED the after-hours rate");
+  });
+  it("a plain no is noted in the ticket", () => {
+    const d = details();
+    const body = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls: classify(d, false), match, pbxHost: "pbx" });
+    expect(body).toContain("Emergency: caller said NOT an emergency");
   });
 });
 

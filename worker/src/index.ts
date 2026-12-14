@@ -1,6 +1,7 @@
 import type { Env } from "./env";
 import { sweep } from "./sweep";
 import { postSlack } from "./slack";
+import { Pbx } from "./pbx";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
 export function missingConfig(env: Env): string[] {
@@ -41,6 +42,19 @@ export default {
       if (missing.length) return Response.json({ error: "not configured", missing }, { status: 503 });
       return Response.json(await sweep(env));
     }
+    // Can the Worker read the PBX? POST /pbx-check with the same Bearer token. Read-only.
+    if (url.pathname === "/pbx-check" && req.method === "POST") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      try {
+        const recs = await new Pbx(env).agentRecordings(new Date(Date.now() - 6 * 3600_000));
+        return Response.json({ ok: true, recordingsLast6h: recs.length });
+      } catch (e) {
+        return Response.json({ ok: false, error: String(e) }, { status: 502 });
+      }
+    }
+
     // One clearly marked test post to the Slack channel: POST /test-slack with the same Bearer token.
     if (url.pathname === "/test-slack" && req.method === "POST") {
       if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
