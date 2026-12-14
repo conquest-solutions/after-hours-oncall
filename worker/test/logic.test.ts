@@ -174,13 +174,13 @@ describe("declined emergency is noted", () => {
 
 describe("slack", () => {
   const match = { method: "phone" as const, companyId: "10", companyName: "Acme", affiliationId: "1", contactName: "Pat Smith" };
-  it("unanswered emergency pings @here and links the ticket", () => {
+  it("unanswered emergency pings @channel and links the ticket", () => {
     const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true, problem: "Phones down <!channel>" });
     const { text } = emergencyMessage({
       cls: classify(d, false), details: d, callerId: "7705550100", startedAt: "2026-12-14T03:00:00Z", match,
       ticketId: "123", ticketUrl: "https://x.accelo.com/?action=view_issue&id=123",
     });
-    expect(text.startsWith("<!here>")).toBe(true);
+    expect(text.startsWith("<!channel>")).toBe(true);
     expect(text).toContain("<https://x.accelo.com/?action=view_issue&id=123|#123>");
     expect(text).toContain("&lt;!channel&gt;"); // caller text can't ping the channel
   });
@@ -203,7 +203,7 @@ describe("slack", () => {
   it("answered emergency doesn't ping", () => {
     const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
     const { text } = emergencyMessage({ cls: classify(d, true), details: d, callerId: null, startedAt: null, match, ticketId: null, ticketUrl: null });
-    expect(text).not.toContain("<!here>");
+    expect(text).not.toContain("<!channel>");
     expect(text).toContain("dry run");
   });
 });

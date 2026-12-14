@@ -11,7 +11,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 
 ## 2. Remaining agent tests (call 770-299-4626)
 - [ ] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
-- [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@here` about 3–4 min after.
+- [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@channel` about 3–4 min after.
 - [ ] Silence after the greeting.
 - [ ] "Someone is hurt": goes to the emergency questions, no 911 talk, no arguing.
 - [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
@@ -31,7 +31,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
 - [ ] Quiet hours 10 PM–8 AM: what happens to an emergency?
 - [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
-- [ ] Paging for an unanswered emergency beyond Slack `@here` (no mobiles today).
+- [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
 - [ ] Business-hours overflow: the answering service is also used when nobody answers during the day (they call Matt Teli's cell).
       Needs its own replacement.

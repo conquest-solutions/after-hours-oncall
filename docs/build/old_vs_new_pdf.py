@@ -7,21 +7,27 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
+from reportlab.platypus import (HRFlowable, Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
 OUT = "docs/after-hours-old-vs-new.pdf"
-NAVY = colors.HexColor("#1F3A5F")
-RED = colors.HexColor("#9B2C2C")
-GREEN = colors.HexColor("#22663B")
-GREY = colors.HexColor("#5A6270")
-LIGHT = colors.HexColor("#EEF2F7")
-RULE = colors.HexColor("#C9D2DE")
+# Colors from csatlanta.com (site CSS variables).
+INK = colors.HexColor("#141414")      # --ink
+BRAND = colors.HexColor("#CC0001")    # --red
+RED_DEEP = colors.HexColor("#A30001") # --red-deep
+GREY = colors.HexColor("#6E6A62")     # --grey
+BONE = colors.HexColor("#F4F0E8")     # --bone
+RULE = colors.HexColor("#E8E2D6")     # --bone-dim
+NAVY = INK
+RED = GREY        # old way: muted
+GREEN = BRAND     # new way: brand red
+LIGHT = BONE
+LOGO = "docs/build/conquest-logo.png"
 
 ss = getSampleStyleSheet()
 H1 = ParagraphStyle("H1", parent=ss["Title"], fontName="Helvetica-Bold", fontSize=20, leading=24, textColor=NAVY,
                     alignment=TA_LEFT, spaceAfter=2)
 SUB = ParagraphStyle("SUB", parent=ss["Normal"], fontSize=9.5, textColor=GREY, spaceAfter=10)
-H2 = ParagraphStyle("H2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=NAVY,
+H2 = ParagraphStyle("H2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=RED_DEEP,
                     spaceBefore=10, spaceAfter=4)
 BODY = ParagraphStyle("BODY", parent=ss["Normal"], fontSize=9.5, leading=13)
 SMALL = ParagraphStyle("SMALL", parent=BODY, fontSize=8.5, leading=11)
@@ -68,7 +74,7 @@ new_flow = steps([
     "It rings <b>only the tech on call</b> (from our Google Sheet schedule) on their 3CX app, about 30 seconds.",
     "No answer: straight to the managers queue (8006). Never an extension voicemail.",
     "Within about a minute: an <b>Accelo ticket</b> under the matched client, plus a <b>Slack alert</b> for emergencies "
-    "(<b>@here</b> if nobody answered).",
+    "(<b>@channel</b> if nobody answered).",
 ], GREEN)
 
 compare_rows = [
@@ -77,13 +83,13 @@ compare_rows = [
     ["Who gets rung", "Anyone logged in to the help desk queue", "Only the tech on call, from the Sheet"],
     ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
     ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
-    ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @here"],
+    ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @channel"],
     ["Ticket", "No automatic ticket", "Automatic, about 1 minute after the call"],
     ["Client match", "Manual", "From what the caller says: number, email, name, company"],
     ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
     ["Visibility", "None until someone reports it", "Slack alert for every emergency"],
     ["On-call readiness", "Not checked", "During shifts the Worker logs the tech in and sets them Available"],
-    ["Ongoing cost", "Answering-service bill", "OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],
+    ["Ongoing cost", "<b>$195/month</b> ($2,340/year) answering-service fee", "No monthly fee: OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],
 ]
 
 
@@ -133,7 +139,10 @@ def footer(canvas, doc):
 
 
 story = [
+    Image(LOGO, width=2.4 * inch, height=2.4 * inch * 612 / 2904, hAlign="LEFT"),
+    Spacer(1, 10),
     Paragraph("After-Hours Calls: Old Way vs. New Way", H1),
+    HRFlowable(width="100%", thickness=2, color=BRAND, spaceBefore=2, spaceAfter=4),
     Paragraph("Conquest Solutions • December 2026 • Status: in testing, not yet live for clients", SUB),
     Paragraph(
         "We're replacing the outside after-hours answering service with an AI receptionist on our own 3CX phone system. "
@@ -153,8 +162,7 @@ story = [
                   "The service's retries hung up before 3CX could hand the call to the managers. And because recording "
                   "was off on the on-call queues, there was nothing to review.", SMALL),
     ]),
-    Paragraph("Side by side", H2),
-    compare_table(),
+    KeepTogether([Paragraph("Side by side", H2), compare_table()]),
     KeepTogether([
         Paragraph("Benefits", H2),
         *bullets([
@@ -163,14 +171,15 @@ story = [
             "<b>The right person, every time.</b> Routing follows the on-call schedule in the Google Sheet. During a shift "
             "the system makes sure that tech is logged in and Available.",
             "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "
-            "<b>@here</b>. Calls never end in someone's voicemail box.",
+            "<b>@channel</b>. Calls never end in someone's voicemail box.",
             "<b>Automatic tickets.</b> Every call becomes an Accelo ticket, matched to the client from what they said, "
             "with the callback number, email, problem and a link to the recording.",
             "<b>Clear billing.</b> The caller must clearly accept the after-hours rate before a transfer. A decline is noted "
             "on the ticket and in Slack.",
             "<b>A record of every call.</b> The AI part is recorded and transcribed, and each ticket links to the recording.",
-            "<b>Fully ours.</b> Built on the 3CX AI Edition and Cloudflare account we already have. The main running cost "
-            "is OpenAI usage per AI call minute. Cancel the answering service once it's proven.",
+            "<b>Saves $195/month ($2,340/year).</b> Cancel the answering service once the new flow is proven. It's built "
+            "on the 3CX AI Edition and Cloudflare account we already have; the only new running cost is OpenAI usage per "
+            "AI call minute.",
         ]),
     ]),
     KeepTogether([

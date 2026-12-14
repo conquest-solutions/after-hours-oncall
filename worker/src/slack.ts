@@ -29,7 +29,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const d = a.details;
   const head =
     a.cls.outcome === "emergency_unanswered"
-      ? "<!here> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
+      ? "<!channel> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
       : a.cls.outcome === "rate_declined"
         ? ":information_source: *Caller asked for an emergency but DECLINED the after-hours rate* (no transfer; normal ticket)."
       : a.cls.outcome === "rate_unconfirmed"
