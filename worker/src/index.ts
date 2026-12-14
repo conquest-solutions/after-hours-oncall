@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { sweep } from "./sweep";
+import { postSlack } from "./slack";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
 export function missingConfig(env: Env): string[] {
@@ -39,6 +40,17 @@ export default {
       const missing = missingConfig(env);
       if (missing.length) return Response.json({ error: "not configured", missing }, { status: 503 });
       return Response.json(await sweep(env));
+    }
+    // One clearly marked test post to the Slack channel: POST /test-slack with the same Bearer token.
+    if (url.pathname === "/test-slack" && req.method === "POST") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      if (!env.SLACK_WEBHOOK_URL) return Response.json({ error: "SLACK_WEBHOOK_URL is not set" }, { status: 503 });
+      await postSlack(env.SLACK_WEBHOOK_URL, {
+        text: ":white_check_mark: *Test only:* the after-hours alert Worker can post to this channel. No action needed.",
+      });
+      return Response.json({ ok: true });
     }
     return new Response("not found", { status: 404 });
   },
