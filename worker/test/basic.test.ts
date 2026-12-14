@@ -109,7 +109,10 @@ describe("basic helpers", () => {
     expect(yesNo("How much is it?")).toBeNull();
   });
   it("spoken email", () => {
-    expect(spokenEmail("J morrison three one one at gmail dot com")).toBe("jmorrisonthreeoneone@gmail.com");
+    expect(spokenEmail("J morrison three one one at gmail dot com")).toBe("jmorrison311@gmail.com");
+    expect(spokenEmail("Yes, s smith at smith farmsupply dot com.")).toBe("ssmith@smithfarmsupply.com");
+    expect(spokenEmail("John dot snow at yahoo dot com.")).toBe("john.snow@yahoo.com");
+    expect(spokenEmail("my email is bob at acme dot com")).toBe("bob@acme.com");
     expect(spokenEmail("mario at yahoo dot com")).toBe("mario@yahoo.com");
     expect(spokenEmail("I'd rather not")).toBeNull();
   });

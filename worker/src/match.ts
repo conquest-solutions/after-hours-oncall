@@ -27,7 +27,10 @@ function nameMatches(a: Affiliation, name: string | null): boolean {
   const last = norm(a.contact.surname);
   if (parts.length === 0 || !first) return false;
   if (parts.length === 1) return parts[0] === first;
-  return parts[0] === first && (!last || parts[parts.length - 1] === last);
+  // Same last name, and the first name matches or sounds alike in its first 3 letters (Steven / Stephen).
+  const said = parts[0];
+  const firstOk = said === first || (said.length >= 3 && first.length >= 3 && said.slice(0, 3) === first.slice(0, 3));
+  return firstOk && (!last || parts[parts.length - 1] === last);
 }
 
 const toMatch = (method: MatchMethod, a: Affiliation): Match => ({

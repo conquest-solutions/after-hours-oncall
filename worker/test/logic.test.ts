@@ -142,6 +142,12 @@ describe("matchCaller", () => {
     expect(await matchCaller(dir, { ...c, name: "Pat Smith" }, ph)).toMatchObject({ method: "company+name", affiliationId: "4" });
     expect(await matchCaller(dir, { ...c, name: "Nobody" }, ph)).toMatchObject({ method: "company", companyId: "12" });
   });
+  it("Steven matches Stephen Smith at a company whose name only starts the same", async () => {
+    const companies = [{ id: "16229", name: "Smith Farm Supply LLC - HQ", phone: "" }];
+    const dir = fakeDir([aff("29578", "16229", "Stephen", "Smith")], companies);
+    const m = await matchCaller(dir, { callbackNumber: null, email: null, name: "Steven Smith", company: "Smith Farm Supply" }, ph);
+    expect(m).toMatchObject({ method: "company+name", affiliationId: "29578" });
+  });
   it("no fuzzy company-only match; placeholder instead", async () => {
     const dir = fakeDir([], [{ id: "12", name: "Acme Widgets Inc", phone: "" }]);
     const m = await matchCaller(dir, { callbackNumber: null, email: null, name: null, company: "Acme" }, ph);

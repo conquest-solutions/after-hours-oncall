@@ -72,12 +72,30 @@ export function yesNo(text: string): boolean | null {
 
 /** Spoken email → address: "john dot snow at yahoo dot com" → john.snow@yahoo.com */
 export function spokenEmail(text: string): string | null {
-  let t = text.toLowerCase().replace(/[,]/g, " ");
-  t = t.replace(/\s+at\s+/g, "@").replace(/\s+dot\s+/g, ".").replace(/\s+(underscore)\s+/g, "_");
-  t = t.replace(/\s+(dash|hyphen)\s+/g, "-");
-  const m = /[a-z0-9._%+-]+(?:\s[a-z0-9._%+-]+)*@[a-z0-9.-]+\.[a-z]{2,}/.exec(t);
-  if (!m) return null;
-  return m[0].replace(/\s+/g, "");
+  // Drop a leading yes/no ("Yes, s smith at ...").
+  let t = text.toLowerCase().replace(/[,]/g, " ").replace(/^\s*(yes|yeah|yep|sure|ok(ay)?|it'?s|it is)\b\.?\s*/, "");
+  t = t.replace(/\s+(underscore)\s+/g, "_").replace(/\s+(dash|hyphen)\s+/g, "-");
+  const at = t.search(/\s+at\s+|@/);
+  if (at < 0) return null;
+  const m = /^(\s+at\s+|@)/.exec(t.slice(at))!;
+  // Local part: the words just before "at" (spoken letters are joined: "s smith" → "ssmith").
+  const DIGIT: Record<string, string> = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+  const localWords = t
+    .slice(0, at)
+    .replace(/\s+dot\s+/g, ".")
+    .trim()
+    .split(/\s+/)
+    .map((w) => DIGIT[w] ?? w)
+    .slice(-6);
+  // Domain: everything up to the TLD, words joined ("smith farm supply dot com" → smithfarmsupply.com).
+  const rest = t.slice(at + m[0].length).replace(/\s+dot\s+/g, ".").replace(/[.?!]+$/, "");
+  const dm = /^([a-z0-9 -]+(?:\.[a-z0-9 -]+)*\.(?:com|net|org|us|edu|gov|biz|info|co|io|me))\b/.exec(rest.trim());
+  if (!dm) return null;
+  // Keep only the last word of the local part if earlier words aren't single letters ("my email is bob").
+  const lw = localWords.filter((w, i) => w.length === 1 || i === localWords.length - 1 || localWords.slice(i + 1).every((x) => x.length === 1));
+  const local = lw.join("").replace(/\.dot\./g, ".").replace(/\s+/g, "");
+  const domain = dm[1].replace(/\s+/g, "");
+  return local ? `${local.replace(/\s+dot\s+/g, ".")}@${domain}` : null;
 }
 
 /** Agent spell-back → address: "J O H N dot S N O W at Y A H O O dot C O M" → john.snow@yahoo.com */
@@ -144,7 +162,11 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
     if (/\b(this is|it'?s|it is) (actually )?an emergency\b|\bactually,? (this is )?an emergency\b/i.test(turn.text)) {
       changedToEmergency = true;
     }
-    if (pending && yesNo(turn.text) === true) {
+    // A read-back is confirmed by "yes", or by the caller finishing the same digits ("…1 7 1 5").
+    const saidDigits = turn.text.replace(/\D/g, "");
+    const finishesNumber =
+      pending === "number" && saidDigits.length >= 3 && !!pendingValue && pendingValue.endsWith(saidDigits) && yesNo(turn.text) !== false;
+    if (pending && (yesNo(turn.text) === true || finishesNumber)) {
       if (pending === "number") numberEcho = pendingValue;
       else emailEcho = pendingValue;
     }
@@ -163,7 +185,8 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
   // Email: only if the caller actually said one; prefer the agent's confirmed spell-back.
   const emailRaw = get("email");
   const callerGaveEmail = !!emailRaw && !DECLINED.test(emailRaw) && /\bat\b|@/i.test(emailRaw);
-  const email = callerGaveEmail ? (emailEcho ?? spokenEmail(emailRaw!)) : null;
+  // The caller's own words first (the agent's spell-back can mishear a letter: "s smith" → "f smith").
+  const email = callerGaveEmail ? (spokenEmail(emailRaw!) ?? emailEcho) : null;
 
   const emergencyAnswer = get("emergency");
   const emergency = changedToEmergency || (emergencyAnswer ? yesNo(emergencyAnswer) === true : false);
