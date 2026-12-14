@@ -53,7 +53,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
      not answered ─▶ TICKET: Emergency Service / Urgent / UNANSWERED + paging starts
 ```
 
-## Worker logic (one Worker, cron every 2 min, dry run by default)
+## Worker logic (one Worker, cron every minute, dry run by default)
 
 ### 1. On-call sync and status check
 - Reads the existing "On-call schedule" Sheet (current year's tab): Google service account (Viewer).
