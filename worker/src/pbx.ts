@@ -117,8 +117,14 @@ export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns:
       s.Answered === true &&
       !skip.has(s.DestinationDn ?? "") &&
       !isEmergencyNumber(s.DestinationCallerId) &&
-      !isEmergencyNumber(s.DestinationDn),
+      !isEmergencyNumber(s.DestinationDn) &&
+      !isVoicemail(s),
   );
+}
+
+/** 3CX logs a call that lands in a voicemail box as "Answered" (destination "Voicemail Box (3000)"). */
+function isVoicemail(s: CallSegment): boolean {
+  return /^voicemail\b/i.test(s.DestinationDisplayName ?? "");
 }
 
 /** A transfer to 911/933 is not our on-call team picking up. */

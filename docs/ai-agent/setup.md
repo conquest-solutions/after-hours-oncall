@@ -87,9 +87,12 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
 ### Test log 2026-12-14 (afternoon, from a cell phone)
 - 10:52 call: the agent asked "Is that correct? Is this an emergency?" in one turn. The caller's single "yes" was taken
   as both, so a normal test became an emergency. The agent said "transfer you to Joe Morrison" (the Assistant For user)
-  and transferred to ext 3000. 3000 returned Busy at once (PT0S): the 3CX app was on the same cell that was making
-  the call. Busy/no-answer on 3000 go to voicemail, so the caller landed in 3000's voicemail.
+  and transferred to ext 3000. 3000 rang and was ignored/declined, which 3CX logs as Busy, and Busy goes to
+  3000's voicemail, so the caller landed in voicemail instead of coming back to the agent. 3CX logs the voicemail
+  leg as "Answered" (destination "Voicemail Box (3000)"); the Worker now ignores voicemail legs when deciding
+  whether a person picked up.
 - Fix: prompt v5. One question per turn, wait for each confirmation, ask the emergency question on its own,
   no names or extensions when transferring, no caller-ID talk.
-- Testing note: call from a phone that is not signed in to the Assistant For extension, or the transfer leg reports Busy.
-  At cutover, ext 5000 must not fall to a voicemail box on busy/no answer (it forwards to the on-call mobile).
+- Open: a declined or unanswered emergency transfer should not end in a voicemail box. At cutover, check what ext 5000
+  does on busy/no answer, and whether a tech's mobile voicemail picking up shows as "Answered" in the call log
+  (if so, the Worker can't tell it from a real answer; consider a minimum talk time).

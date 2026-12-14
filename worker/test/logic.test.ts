@@ -68,6 +68,11 @@ describe("humanAnswered", () => {
     const s911 = seg("10002", true, "911"); // as the test call logged it: trunk DN, caller id 911
     expect(humanAnswered([seg("8100", true), s911], "8100", [])).toBe(false);
   });
+  it("a declined ring that lands in voicemail is not an answer", () => {
+    // as the 2026-12-14 test logged it: 3000 Busy (unanswered), then "Voicemail Box (3000)" answered
+    const vm = { ...seg("3000", true), DestinationDisplayName: "Voicemail Box (3000)" };
+    expect(humanAnswered([seg("8100", true), seg("3000", false), vm], "8100", [])).toBe(false);
+  });
   it("counts a tech or forwarded mobile", () => {
     expect(humanAnswered([seg("8100", true), seg("10002", true, "6785550100")], "8100", ["8002"])).toBe(true);
   });
