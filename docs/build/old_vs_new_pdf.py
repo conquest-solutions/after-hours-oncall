@@ -59,7 +59,8 @@ old_flow = steps([
     "Caller reaches the after-hours menu and presses 2 for an emergency (silence counts as an emergency too).",
     "A recorded rate notice plays, then the call is forwarded to the <b>outside answering service</b>.",
     "The service takes a message and calls our on-call line back.",
-    "Queue 8005 rings <b>every tech logged in</b> from the daytime help desk queue for 30 seconds, "
+    "The on-call queue (8005) rings <b>every tech logged in to queues</b> for 30 seconds. 3CX login is shared with the "
+    "daytime help desk queue, so that's everyone still logged in from the day, "
     "whether or not they're on call.",
     "No answer: the managers queue (8006), then Matt Teli's mobile, but only if the service stays on the line long enough.",
     "No automatic ticket, and no recording of the on-call legs.",
@@ -80,7 +81,7 @@ new_flow = steps([
 compare_rows = [
     ["", "Old way (answering service)", "New way (AI + on-call routing)"],
     ["Who answers", "Outside service, which re-dials us", "Our own AI receptionist, on our phone system"],
-    ["Who gets rung", "Anyone logged in to the help desk queue", "Only the tech on call, from the Sheet"],
+    ["Who gets rung", "On-call queue 8005: every tech still logged in to queues", "Only the tech on call, from the Sheet"],
     ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
     ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
     ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @channel"],
@@ -111,7 +112,7 @@ def compare_table():
 incident = [
     ["Time (ET)", "What happened"],
     ["8:18", "Emergency call reaches the answering service"],
-    ["8:23", "The service calls back: queue 8005 rings logged-in techs for 30 s. None were on call. No answer"],
+    ["8:23", "The service calls back: on-call queue 8005 rings the logged-in techs for 30 s. None were on call. No answer"],
     ["8:24", "Managers queue starts; the service hangs up after 54 s"],
     ["8:43 – 9:37", "Four retries, each hanging up after 15–23 s, before the 30 s hand-off to the managers"],
     ["9:44", "A tech calls the client back, <b>about 1 hour 26 minutes</b> after the call"],
@@ -158,7 +159,8 @@ story = [
         Paragraph("Why we're changing: the McBride Research call (Dec 12, 2026)", H2),
         Paragraph("A real emergency call shows the old flow's weak points:", BODY), Spacer(1, 3),
         incident_table(), Spacer(1, 4),
-        Paragraph("Root causes: queue 8005 rang whoever was logged in from the daytime help desk, not the on-call tech. "
+        Paragraph("Root causes: 3CX queue login is one switch for all queues, so on-call queue 8005 rang every tech still logged in "
+                  "from the daytime help desk queue, not the tech on call. "
                   "The service's retries hung up before 3CX could hand the call to the managers. And because recording "
                   "was off on the on-call queues, there was nothing to review.", SMALL),
     ]),
