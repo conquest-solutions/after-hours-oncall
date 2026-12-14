@@ -55,6 +55,30 @@ export default {
       }
     }
 
+    // Latest agent calls with transcript and call-log legs, for checking test calls. Read-only.
+    // POST /recent?n=2 with the same Bearer token.
+    if (url.pathname === "/recent" && req.method === "POST") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      const n = Math.min(Number(url.searchParams.get("n") ?? "1") || 1, 5);
+      const pbx = new Pbx(env);
+      const recs = (await pbx.agentRecordings(new Date(Date.now() - 6 * 3600_000))).slice(-n);
+      const out = [];
+      for (const r of recs) {
+        const start = new Date(r.StartTime ?? Date.now());
+        const legs = r.FromCallerNumber
+          ? await pbx.segmentsFrom(r.FromCallerNumber, new Date(start.getTime() - 60_000), new Date(start.getTime() + 45 * 60_000))
+          : [];
+        out.push({ ...r, legs });
+      }
+      const target = url.searchParams.get("target");
+      if (target && /^\d{3,4}$/.test(target)) {
+        return Response.json({ calls: out, target: await pbx.userStatus(target) });
+      }
+      return Response.json(out);
+    }
+
     // One clearly marked test post to the Slack channel: POST /test-slack with the same Bearer token.
     if (url.pathname === "/test-slack" && req.method === "POST") {
       if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {

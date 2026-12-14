@@ -53,6 +53,16 @@ export class Pbx {
     return body.access_token;
   }
 
+  /** Read-only status of one extension (used to see why a transfer didn't start). */
+  async userStatus(number: string): Promise<unknown> {
+    const q = new URLSearchParams({
+      $filter: `Number eq '${number}'`,
+      $select: "Number,CurrentProfileName,IsRegistered,QueueStatus",
+    });
+    const body = await this.get<{ value: unknown[] }>(`Users?${q}`);
+    return body.value[0] ?? null;
+  }
+
   private async get<T>(path: string): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt++) {
       this.token ??= await this.getToken();

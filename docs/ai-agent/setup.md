@@ -112,3 +112,7 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
   so the line says "transfer you to On-Call Team".
 - 11:30 call: asked "What's your full name?" after a first name; a change of mind to emergency during the
   anything-else question was ignored. Fix: prompt v8.3 (any name is fine; acknowledge a change to emergency and go to 3b).
+- 1:06 PM emergency test: rate accepted, the agent said "I'm connecting you…" but never transferred and kept asking
+  "Are you still on the line?". 3CXAI.log: no tool calls at all. The transfer only happens when the model calls
+  `classify_request_before_handoff` with "interrupt" (then 3CX runs `transfer_call_to_extension` to Assistant For;
+  the 11:29 call did this). Fix: prompt v8.4 names the tool explicitly and stops the still-there questions after it.
