@@ -1,51 +1,55 @@
-# After-hours replacement: remaining to-dos (paused 2026-12-14)
+# After-hours replacement: remaining to-dos
 
 Live today: the AI agent (ext 8100, prompt v8.5) is reachable only on the test number 770-299-4626. The ticket/Slack Worker
 is live (every minute). Real after-hours calls still go to the answering service through ext 5000.
 
-## 1. Housekeeping (Joe)
-- [ ] Move or close test tickets #282132 and #282136 (filed under "After-Hours – Unmatched Caller"). Close the other test tickets from 2026-12-14 too.
-- [x] Turn the 3CX admin IP restriction back on (done 2026-12-14).
-- [ ] Rotate the 3CX `anservice` API secret and regenerate the Slack webhook (both were pasted in chat). Update the Worker secrets
-      `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
+---
 
-## 2. Remaining agent tests (call 770-299-4626)
+## Pre-approved — Joe can proceed autonomously
+
+No sign-off from Lance needed for engineering, testing, monitoring or dry-run automation below (keep the live-PBX change approval rule in `AGENTS.md`).
+
+### 1. Housekeeping & security
+- [ ] Move or close test tickets `#282130`, `#282132`, `#282135`, `#282136` (and any other 2026-12-14 test tickets).
+- [x] Turn the 3CX admin IP restriction back on (done 2026-12-14).
+- [ ] **Rotate secrets:** regenerate the 3CX `anservice` API secret and the Slack webhook (both were pasted in chat) and update Worker secrets `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL`. Don't delete `anservice`: the Worker uses it.
+
+### 2. Worker reliability hardening (prioritize before cutover)
+- [ ] **Scheduled sweep health (`503` on staleness):** persist the timestamp of the last successful scheduled PBX scan (including zero-call runs) in KV; have `GET /health` return HTTP `503` when stale (matching PR #2's `/health/cbsi` precedent) and hook it to an uptime monitor.
+- [ ] **Retryable Slack emergency alerts:** track failed Slack webhook posts separately from `done:<recordingId>` so a Slack outage retries on the next tick without creating a duplicate Accelo ticket.
+- [ ] *(Optional, recommended before cutover)* Set `ANTHROPIC_API_KEY` as a Worker secret to enable the Claude structured extractor already built in `worker/src/extract.ts`.
+
+### 3. Remaining agent & routing tests (test DID 770-299-4626)
 - [ ] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
 - [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@channel` about 3–4 min after.
 - [ ] Silence after the greeting.
-- [ ] "Someone is hurt": goes to the emergency questions, no 911 talk, no arguing.
+- [ ] "Someone is hurt": goes to the emergency questions / 911 hang-up wording, never transfers to 911 (confirm `Allowed Extensions` enforces this).
 - [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
+- [ ] Ring group voicemail bypass: call 8010 (member 3000), let it ring past 20 s — confirm it goes to 8006, not 3000's voicemail.
 
-## 3. On-call sync (Worker reads the Google Sheet)
-- [ ] Decide how the Worker reads the sheet: Google service account (recommended) or published CSV link.
-- [ ] Parse the `2026` tab (tech column only; Joe Walsh 3002, Tim Nguyen 3003, Charles Loudermilk 3004, Patrick Page 3006,
-      Tom Rowlinson 3001, Dylan Merry 3007).
-- [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 30 s, no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
-- [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
-      the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
-      Also set ext 5000 to forward every call straight to the ring group/8006, so 5000's own voicemail never answers.
-- [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
-- [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure the tech is the
-      ring group's member, logged in to queues and Available. The Worker fixes these itself and notes it in Slack. It only
-      warns when the app/phone isn't registered. Confirm the XAPI calls on ext 3000 first (needs approval).
-      Open: restore the tech's previous status and queue login at shift end?
+### 4. On-call sync & readiness check (ship behind its own default-off / dry-run flag)
+- [x] **Sheet auth settled:** use a private, read-only **Google service account** (Viewer on the schedule sheet), stored as a Worker secret.
+- [x] **Shift hours confirmed:** Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
+- [x] **Accelo placeholder live:** "After-Hours – Unmatched Caller" (`17169`, affiliation `34612`).
+- [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 30 s, no answer → queue 8006. Member: 3000 (Joe) for testing; nothing routes to it yet.
+- [ ] Parse the `2026` tab (tech columns only: Joe Walsh 3002, Tim Nguyen 3003, Charles Loudermilk 3004, Patrick Page 3006, Tom Rowlinson 3001, Dylan Merry 3007) and fill the missing 2026 rows (Jun 8 – Aug 21). Keep the Sheet reader behind a small schedule interface so it can move to Hub later if desired.
+- [ ] Point ext 5000 at 8010 (weekend/holiday shift) or 8006 (weeknights) in dry-run mode first, and Slack-warn when a shift has no row. Also confirm ext 5000 forwards every call straight to 8010/8006 so 5000's voicemail never answers.
+- [ ] On-call readiness check and fix (see `docs/design.md`): during shifts only, every minute, verify the tech is 8010's sole member, logged in to the on-call queue (confirm per-queue XAPI endpoint first) and Available; warn in Slack if `IsRegistered` is false. Test XAPI writes on ext 3000 first (with approval).
 
-## 4. Decisions still open
-- [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
-- [ ] Quiet hours 10 PM–8 AM: what happens to an emergency?
-- [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
-- [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
-- [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
-- [ ] Business-hours overflow: the answering service is also used when nobody answers during the day (they call Matt Teli's cell).
-      Needs its own replacement.
+---
 
-## 5. Cutover (needs approval, after hours)
-- [ ] 8002's after-hours route → AI agent 8100 (the fallback stays 8007).
-- [ ] AI agent "Assistant For" → ext 5000 (it's 3000 for testing).
+## Only 3 decisions reserved for Lance (before cutover)
+
+None of these block items 1–4 above:
+
+1. **Overnight quiet hours (draft 10 PM–8 AM ET):** what happens to an overnight emergency (wake anyone, paging cadence beyond Slack `@channel`, and whether queue `8006` keeps its final forward to Matt Teli's cell `678-770-6393`)?
+2. **Business-hours overflow replacement:** CBSI is also used when nobody answers during the day (calling Matt Teli's cell). Decide its replacement before cancelling CBSI so daytime coverage isn't dropped.
+3. **Production cutover & CBSI cancellation:** approve the after-hours cutover below, keeping 8007 + CBSI as a one-click rollback for **30 days** (per `docs/design.md`) before cancelling CBSI (770-578-5011).
+
+### Cutover checklist (once approved, after hours)
+- [ ] 8002's after-hours route → AI agent 8100 (fallback stays 8007).
+- [ ] AI agent "Assistant For" → ext 5000 (currently 3000 for testing).
 - [ ] Rename ext 5000 "On-Call Technician" (first "On-Call", last "Technician"), so the 3CX transfer line names no staff.
 - [ ] Ext 5000's routes: never voicemail.
-- [ ] Watch the first night's calls, tickets and Slack posts. Then cancel the answering service (770-578-5011).
-
-## 6. Nice to have
-- [ ] Turn on recording for the on-call queues.
-- [ ] Optional Anthropic API key for better transcript reading (the Worker uses it automatically if the secret is set).
+- [ ] Watch the first night's calls, tickets and Slack posts; keep CBSI on standby for the 30-day rollback window, then cancel.
+- [ ] Nice to have: turn on recording for the on-call queues.

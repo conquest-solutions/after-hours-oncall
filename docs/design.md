@@ -120,6 +120,17 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - Telnyx API key + messaging number
 - LLM API key (extraction)
 
+## Platform integration defaults (Conquest stack)
+
+Settled 2026-12-14 so implementation can move independently without creating overlap or rework:
+
+- **Stay standalone:** Keep `after-hours-oncall` as its own Cloudflare Worker, KV namespace and 1-minute cron for SLA isolation. Do not fold it into `conquest-hub-api` (already at 125 of Cloudflare's 128 text/secret binding limit). Keep the interim CBSI Slack relay (`conquest-cbsi-relay`, PR #2) as a separate Worker too.
+- **3CX access:** Direct XAPI is fine for Phase 1 (`Recordings`, routing and readiness checks). Reuse `3cx-hub`'s call-log API where it provides equivalent data; no migration is required before cutover.
+- **Client identity & Breadcrumbs:** `conquest-hub` owns canonical client identity (`docs/agent/client-identity.md`) and the Breadcrumbs event ledger (`conquest-hub#633`). This Worker owns spoken-callback matching and Accelo ticket creation; unmatched callers go to placeholder `17169` (Hub's Breadcrumbs triage recognizes `17169` alongside CBSI `6841`). Do not build a second company directory or a second 3CX Breadcrumbs feeder — Hub already polls Conquest office calls including ext `8100`.
+- **Accelo quota:** Conquest shares one **5,000 requests/hour** installation-wide Accelo quota. Keep per-call lookups bounded, honor `Retry-After` / back off on HTTP 429, and do not add broad Accelo polling loops.
+- **Slack governance:** Document the alert channel, audience, owner and live/test mode per `conquest-hub`'s Slack inventory (`#887`). Keep `@channel` reserved for unanswered emergencies. If interactive `ACK` buttons are added later for paging, switch from a raw incoming webhook to a Slack Bot token.
+- **Health & alert reliability:** Record the last successful scheduled PBX scan in KV (including zero-call runs) and return HTTP `503` from `/health` when stale so an uptime monitor catches silent failures. Track failed Slack emergency posts separately from ticket creation so a Slack outage retries without opening duplicate Accelo tickets.
+
 ## Build and test order
 1. Test the AI agent on 770-299-4626 with no code (`docs/ai-agent/setup.md`).
 2. Worker: ticket sweep first (in dry run against test calls), then on-call sync and status check, then paging.
