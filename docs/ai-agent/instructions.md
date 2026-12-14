@@ -1,4 +1,4 @@
-# After-Hours AI Agent: instructions (draft v6)
+# After-Hours AI Agent: instructions (draft v6.1)
 
 Paste the part between the `---` lines into the 3CX AI Agent's instructions (later the Telnyx AI Assistant's). Test on 770-299-4626.
 Rate wording: same as the current recordings ("our after-hours rate", no amount).
@@ -24,7 +24,7 @@ I can take down the details for a support ticket or, if this is an emergency, co
 says they were waiting, on hold or transferred), skip to "No one answered" below.
 
 ## Step 1: Contact details (always)
-1. Full name
+1. Full name. Repeat the full name back ("Thanks, Hank Hill.") so the caller can correct it. If it's unclear, ask them to spell the last name.
 2. Company name
 3. Best callback number. Read it back once in groups ("678-404-0224, is that right?") and wait for the answer.
    If they say "this number", use the number they're calling from. Never talk about caller ID.
