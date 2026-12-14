@@ -57,18 +57,19 @@ describe("classify", () => {
 });
 
 describe("humanAnswered", () => {
-  const seg = (DstDn: string, CallAnswered: boolean, DstExternal = false): CallSegment => ({
-    SegmentStartTime: "2026-12-14T03:00:00Z", CallAnswered, DstDn, DstDisplayName: null, DstExternal, DstCallerNumber: null,
+  const seg = (dn: string, answered: boolean, callerId: string | null = null): CallSegment => ({
+    StartTime: "2026-12-14T03:00:00Z", Answered: answered, SourceDn: "3000", SourceCallerId: null,
+    DestinationDn: dn, DestinationCallerId: callerId, DestinationDisplayName: null, Reason: null,
   });
   it("ignores the AI agent and IVRs", () => {
     expect(humanAnswered([seg("8100", true), seg("8002", true), seg("5000", false)], "8100", ["8002"])).toBe(false);
   });
   it("a transfer to 911 is not an answer", () => {
-    const s911 = { ...seg("", true, true), DstCallerNumber: "911" };
+    const s911 = seg("10002", true, "911"); // as the test call logged it: trunk DN, caller id 911
     expect(humanAnswered([seg("8100", true), s911], "8100", [])).toBe(false);
   });
   it("counts a tech or forwarded mobile", () => {
-    expect(humanAnswered([seg("8100", true), seg("5000", true, true)], "8100", ["8002"])).toBe(true);
+    expect(humanAnswered([seg("8100", true), seg("10002", true, "6785550100")], "8100", ["8002"])).toBe(true);
   });
 });
 

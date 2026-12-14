@@ -1,4 +1,5 @@
 import type { Env } from "./env";
+import { last10 } from "./phone";
 
 /** A recording of a call into the AI agent (3CX XAPI `Recordings`). */
 export interface AgentRecording {
@@ -13,14 +14,16 @@ export interface AgentRecording {
   Summary: string | null;
 }
 
-/** One segment of `CallHistoryView`. */
+/** One row of the 3CX call log report (`ReportCallLogData/Pbx.GetCallLogData`). */
 export interface CallSegment {
-  SegmentStartTime: string;
-  CallAnswered: boolean | null;
-  DstDn: string | null;
-  DstDisplayName: string | null;
-  DstExternal: boolean;
-  DstCallerNumber: string | null;
+  StartTime: string | null;
+  Answered: boolean | null;
+  SourceDn: string | null;
+  SourceCallerId: string | null;
+  DestinationDn: string | null;
+  DestinationCallerId: string | null;
+  DestinationDisplayName: string | null;
+  Reason: string | null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -83,18 +86,22 @@ export class Pbx {
     return body.value;
   }
 
-  /** Call segments from this caller in the window after the AI call started. */
+  /**
+   * Call-log rows from this caller in the window after the AI call started.
+   * Uses the call log report: on this build `CallHistoryView` is stale (it stops in 2025)
+   * and returns HTTP 500 when filtered by time.
+   */
   async segmentsFrom(callerNumber: string, from: Date, to: Date): Promise<CallSegment[]> {
-    const safe = callerNumber.replace(/'/g, "''");
-    const q = new URLSearchParams({
-      $filter:
-        `SrcCallerNumber eq '${safe}' and SegmentStartTime ge ${from.toISOString()}` +
-        ` and SegmentStartTime le ${to.toISOString()}`,
-      $select: "SegmentStartTime,CallAnswered,DstDn,DstDisplayName,DstExternal,DstCallerNumber",
-      $top: "100",
-    });
-    const body = await this.get<{ value: CallSegment[] }>(`CallHistoryView?${q}`);
-    return body.value;
+    const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+    const fn =
+      `ReportCallLogData/Pbx.GetCallLogData(periodFrom=${iso(from)},periodTo=${iso(to)},` +
+      `sourceType=0,sourceFilter='',destinationType=0,destinationFilter='',callsType=0,` +
+      `callTimeFilterType=0,callTimeFilterFrom='0:00:0',callTimeFilterTo='0:00:0',hidePcalls=false)`;
+    const body = await this.get<{ value: CallSegment[] }>(`${fn}?$top=500`);
+    const want = last10(callerNumber);
+    return body.value.filter(
+      (r) => r.SourceDn === callerNumber || (want.length >= 7 && last10(r.SourceCallerId) === want),
+    );
   }
 }
 
@@ -107,10 +114,10 @@ export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns:
   const skip = new Set([aiExt, ...ignoreDns]);
   return segments.some(
     (s) =>
-      s.CallAnswered === true &&
-      !skip.has(s.DstDn ?? "") &&
-      !isEmergencyNumber(s.DstCallerNumber) &&
-      !isEmergencyNumber(s.DstDn),
+      s.Answered === true &&
+      !skip.has(s.DestinationDn ?? "") &&
+      !isEmergencyNumber(s.DestinationCallerId) &&
+      !isEmergencyNumber(s.DestinationDn),
   );
 }
 

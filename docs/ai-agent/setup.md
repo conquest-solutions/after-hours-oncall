@@ -56,3 +56,20 @@ After each call, check:
 
 ## 5. Put it back
 Remove the DID from the agent and point 770-299-4626 back to ext 3000.
+
+## Test log
+
+**2026-12-14, first tests (from ext 3000):**
+- 9:28 AM: the agent failed (OpenAI model `gpt-realtime-1.5` not available) and fell back to 8007 → 8008 → 5000 → the answering
+  service, as configured.
+- 9:33 AM: the agent collected the details, got a yes to the rate, said "connecting you to our on-call team" and then
+  **transferred the call to 911** (call log: "Conquest After-Hours (8100) was replaced by 911"; dialed via rule "911" on Telnyx,
+  connected ~13 s; the 911 alert ring group 8911 then played its notice to Rose Retter, 1000).
+  At that time the prompt (v3) told the agent to "tell them to hang up and call 911", and no transfer target was usable.
+- Fixes made the same day (with approval): prompt v4 (never transfer anywhere but the on-call team; the caller decides what's
+  an emergency; no push-back on email/phone); Interrupt text no longer defines an emergency; outbound rule
+  "Block AI agent 8100" and emergency rule "911 - block AI agent 8100" (all routes blocked).
+- Open: the outbound leg of that transfer was logged with ext 3000 (the caller) as its source, so the 8100 block rules may not
+  apply to transfers the agent makes. Restrict the agent's transfer destinations (Allowed Extensions) and confirm "Assistant For".
+- Verified for the Worker: `Recordings` with `ToDn eq '8100'` returns the call with a full transcript and summary;
+  `CallHistoryView` is stale on this build (switched to `ReportCallLogData`).
