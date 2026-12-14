@@ -108,8 +108,8 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
   Joe: keep it brief; no device/system/error/start-time questions. Fix: prompt v8/v8.1 — one "Briefly, what's going on?"
   question, short ticket closing, no read-back, never make up details, never guess an email.
 - 11:28 emergency test: transfer to 3000 answered. Pass, except 3CX's own transfer line still says "transfer you to
-  Joe Morrison" (the Assistant For user's name; the prompt can't change it). At cutover, name ext 5000 "On-Call Team"
-  so the line says "transfer you to On-Call Team".
+  Joe Morrison" (the Assistant For user's name; the prompt can't change it). At cutover, name ext 5000 "On-Call Technician" (first name "On-Call", last name "Technician")
+  so the line says "transfer you to On-Call Technician".
 - 11:30 call: asked "What's your full name?" after a first name; a change of mind to emergency during the
   anything-else question was ignored. Fix: prompt v8.3 (any name is fine; acknowledge a change to emergency and go to 3b).
 - 1:06 PM emergency test: rate accepted, the agent said "I'm connecting you…" but never transferred and kept asking
