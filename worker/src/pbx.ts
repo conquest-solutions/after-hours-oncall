@@ -24,6 +24,8 @@ export interface CallSegment {
   DestinationCallerId: string | null;
   DestinationDisplayName: string | null;
   Reason: string | null;
+  /** ISO 8601 duration, e.g. "PT2M19.27S". */
+  TalkingDuration?: string | null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -118,8 +120,23 @@ export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns:
       !skip.has(s.DestinationDn ?? "") &&
       !isEmergencyNumber(s.DestinationCallerId) &&
       !isEmergencyNumber(s.DestinationDn) &&
-      !isVoicemail(s),
+      !isVoicemail(s) &&
+      !(isExternal(s) && talkSeconds(s.TalkingDuration) < MIN_EXTERNAL_TALK_S),
   );
+}
+
+/** An answered leg to a mobile shorter than this is most likely its voicemail picking up. */
+export const MIN_EXTERNAL_TALK_S = 20;
+
+/** Extensions, queues and IVRs are 3–4 digit DNs; anything else answered (a trunk leg) went to an outside number. */
+function isExternal(s: CallSegment): boolean {
+  return !/^\d{3,4}$/.test(s.DestinationDn ?? "");
+}
+
+export function talkSeconds(iso: string | null | undefined): number {
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(iso ?? "");
+  if (!m) return 0;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
 }
 
 /** 3CX logs a call that lands in a voicemail box as "Answered" (destination "Voicemail Box (3000)"). */

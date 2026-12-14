@@ -3,7 +3,7 @@ import type { AcceloDirectory, Affiliation, Company } from "../src/accelo";
 import { classify } from "../src/classify";
 import type { CallDetails } from "../src/extract";
 import { matchCaller } from "../src/match";
-import { humanAnswered, type CallSegment } from "../src/pbx";
+import { humanAnswered, talkSeconds, type CallSegment } from "../src/pbx";
 import { dashedTail, last10, samePhone } from "../src/phone";
 import { emergencyMessage } from "../src/slack";
 
@@ -73,8 +73,19 @@ describe("humanAnswered", () => {
     const vm = { ...seg("3000", true), DestinationDisplayName: "Voicemail Box (3000)" };
     expect(humanAnswered([seg("8100", true), seg("3000", false), vm], "8100", [])).toBe(false);
   });
-  it("counts a tech or forwarded mobile", () => {
-    expect(humanAnswered([seg("8100", true), seg("10002", true, "6785550100")], "8100", ["8002"])).toBe(true);
+  it("counts a tech or a forwarded mobile that talked", () => {
+    const mobile = { ...seg("10002", true, "6785550100"), TalkingDuration: "PT1M5.2S" };
+    expect(humanAnswered([seg("8100", true), mobile], "8100", ["8002"])).toBe(true);
+    expect(humanAnswered([seg("8100", true), seg("3006", true)], "8100", ["8002"])).toBe(true);
+  });
+  it("a short answered mobile leg (its voicemail) is not an answer", () => {
+    const vm = { ...seg("10002", true, "6785550100"), TalkingDuration: "PT12.5S" };
+    expect(humanAnswered([seg("8100", true), vm], "8100", [])).toBe(false);
+  });
+  it("parses talk time", () => {
+    expect(talkSeconds("PT2M19.276S")).toBeCloseTo(139.276);
+    expect(talkSeconds("PT1H0M3S")).toBe(3603);
+    expect(talkSeconds(null)).toBe(0);
   });
 });
 
