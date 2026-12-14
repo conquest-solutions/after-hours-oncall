@@ -26,8 +26,9 @@ Answering service → calls 470-285-1001 → queue 8005 (at all hours) → no an
 Recording is **disabled** on 8003, 8005 and 8006.
 
 ## Findings
-- **Queue login is global.** Each user has one LoggedIn/LoggedOut state that applies to every queue. Techs stay logged in from the
-  daytime helpdesk queue (8003), so 8005 rings whoever is logged in, not who's on call.
+- **8005 rings whoever is logged in to it, not who's on call.** About seven techs were logged in to 8005 during the McBride
+  call, and none of them was on call. (Correction 2026-12-14: an earlier version said queue login is global. That's wrong.
+  Techs log in and out of individual queues. The XAPI's per-user `QueueStatus` field is only a summary.)
   → The design calls the on-call tech's mobile directly through ext 5000 instead of using 8005.
 - **The admin IP whitelist caps API tokens.** With Console Restrictions on, client-credentials tokens requested from non-whitelisted
   IPs come back as `receptionists` (403 on Users/Queues/etc.). With restrictions off, the same client gets `system_owners`.

@@ -59,9 +59,8 @@ old_flow = steps([
     "Caller reaches the after-hours menu and presses 2 for an emergency (silence counts as an emergency too).",
     "A recorded rate notice plays, then the call is forwarded to the <b>outside answering service</b>.",
     "The service takes a message and calls our on-call line back.",
-    "The on-call queue (8005) rings <b>every tech logged in to queues</b> for 30 seconds. 3CX login is shared with the "
-    "daytime help desk queue, so that's everyone still logged in from the day, "
-    "whether or not they're on call.",
+    "The on-call queue (8005) rings <b>every tech logged in to it</b> for 30 seconds, whether or not they're the "
+    "one on call that night.",
     "No answer: the managers queue (8006), then Matt Teli's mobile, but only if the service stays on the line long enough.",
     "No automatic ticket, and no recording of the on-call legs.",
 ], RED)
@@ -81,7 +80,7 @@ new_flow = steps([
 compare_rows = [
     ["", "Current (answering service)", "Proposed (AI + on-call routing)"],
     ["Who answers", "Outside service, which re-dials us", "Our own AI receptionist, on our phone system"],
-    ["Who gets rung", "On-call queue 8005: every tech still logged in to queues", "Only the tech on call, from the Sheet"],
+    ["Who gets rung", "On-call queue 8005: every tech logged in to it", "Only the tech on call, from the Sheet"],
     ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
     ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
     ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @channel"],
@@ -159,8 +158,8 @@ story = [
         Paragraph("Why change: the McBride Research call (Dec 12, 2026)", H2),
         Paragraph("A real emergency call shows the current flow's weak points:", BODY), Spacer(1, 3),
         incident_table(), Spacer(1, 4),
-        Paragraph("Root causes: 3CX queue login is one switch for all queues, so on-call queue 8005 rang every tech still logged in "
-                  "from the daytime help desk queue, not the tech on call. "
+        Paragraph("Root causes: on-call queue 8005 rang the techs logged in to it, and none of them was the tech on call "
+                  "(a snapshot later that morning showed about seven logged in), so nobody owned the call. "
                   "The service's retries hung up before 3CX could hand the call to the managers. And because recording "
                   "was off on the on-call queues, there was nothing to review.", SMALL),
     ]),

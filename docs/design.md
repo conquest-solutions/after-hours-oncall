@@ -161,8 +161,9 @@ doesn't look. Every minute during a shift, the Worker reads the on-call tech's e
   it every 30 minutes until it's fixed.
 - If the tech changes their own status back during the shift, the Worker sets it back again. The Slack note says so once
   per shift, not every minute.
-- Queue login in 3CX is one switch for all queues. After hours the daytime queues are closed, so logging the tech in only
-  matters for the on-call path.
+- Techs log in and out of individual queues. Correction 2026-12-14: the earlier note that queue login is one switch for all
+  queues was wrong. It came from the single `QueueStatus` field the XAPI shows per user. Which queue the check should look at
+  (and how to read per-queue login through the XAPI) is still to confirm.
 - Before going live: confirm the XAPI calls that set queue login and status (V20 U10). Test them on ext 3000 first, with
   approval: they change a user's live settings.
 - Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. The Worker would fix both at shift start.
