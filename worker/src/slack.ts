@@ -35,10 +35,14 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
       : a.cls.outcome === "rate_unconfirmed"
         ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
         : ":rotating_light: *After-hours emergency* (answered by on-call)";
-  const who = [d?.caller_name, d?.company ?? (a.match.companyName || null)].filter(Boolean).join(", ");
   const lines = [
     head,
-    who ? `*Caller:* ${esc(who)}` : null,
+    `*Caller:* ${esc(d?.caller_name || "not given")}`,
+    `*Company:* ${esc(d?.company || "not given")}${
+      a.match.companyName && a.match.method !== "placeholder" && a.match.companyName !== d?.company
+        ? ` (Accelo: ${esc(a.match.companyName)})`
+        : ""
+    }`,
     `*Callback:* ${esc(d?.callback_number || "not given")}`,
     d?.problem ? `*Problem:* ${esc(d.problem)}` : null,
     a.startedAt ? `*Call time:* ${esc(easternTime(a.startedAt) ?? a.startedAt)}` : null,
