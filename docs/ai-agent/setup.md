@@ -9,6 +9,14 @@ Based on the 3CX docs "3CX AI Agents Configuration" (updated Sept 2026) and the 
 ## 1. AI provider
 Admin → Integrations → AI → **Realtime API** → OpenAI → API key → select the realtime and text models 3CX recommends → Save.
 
+**OpenAI project settings (learned the hard way):** the key's project must allow **all models** (Settings → Project → Limits).
+Besides the realtime model (e.g. `gpt-realtime-2`) and the text model (`gpt-5.4`), 3CX uses **`gpt-realtime-whisper`** for live
+transcription on external calls to a Personal Assistant agent ("enable transcription: it has 'allow_email'" in 3CXAI.log).
+If that model isn't allowed, every external call fails in ~1 s with event 4096 "Internal Server Error" or "The model
+gpt-realtime-2 does not exist or you do not have access to it" (OpenAI names the wrong model), and goes to the fallback,
+while internal calls work. After changing the project's model access, allow a few minutes before it takes effect.
+3CX's AI log: `/var/lib/3cxpbx/Data/Logs/3CXAI.log`.
+
 ## 2. Knowledge source
 Admin → Integrations → AI → **Knowledge Sources → Add**: a short text/Markdown file with your hours (Mon–Fri 8–5 ET),
 support@csatlanta.com, "no technical advice after hours", and the emergency-rate wording.
