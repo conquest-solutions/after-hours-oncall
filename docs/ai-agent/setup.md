@@ -70,6 +70,8 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
   an emergency; no push-back on email/phone); Interrupt text no longer defines an emergency; outbound rule
   "Block AI agent 8100" and emergency rule "911 - block AI agent 8100" (all routes blocked).
 - Open: the outbound leg of that transfer was logged with ext 3000 (the caller) as its source, so the 8100 block rules may not
-  apply to transfers the agent makes. Restrict the agent's transfer destinations (Allowed Extensions) and confirm "Assistant For".
+  apply to transfers the agent makes. So Allowed Extensions was also set to `3000,5000` (same day, with approval).
+  Still to confirm in the GUI: "Assistant For" = 3000 for testing, 5000 at cutover; and that Allowed Extensions
+  limits transfers (retest the emergency path).
 - Verified for the Worker: `Recordings` with `ToDn eq '8100'` returns the call with a full transcript and summary;
   `CallHistoryView` is stale on this build (switched to `ReportCallLogData`).
