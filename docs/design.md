@@ -10,7 +10,7 @@ Replaces the outside answering service (770-578-5011).
 |---|---|---|
 | AI agent **"Conquest After-Hours"** (Personal Assistant, Assistant For = ext 5000) | 3CX | Answers after-hours calls, collects details, gets the emergency-rate yes, transfers emergencies |
 | Ext **5000** "Answering Service" (rename "On-Call Technician" at cutover) | 3CX | Hand-off point. Forwards to ring group "On-Call" (weekend/holiday shift) or 8006 (weeknight), set by the Worker |
-| Ring group **"On-Call"** (new, e.g. 8010) | 3CX | One member: the on-call tech's extension (rings their 3CX app), set by the Worker. ~30 s, no answer → 8006. Never a member's voicemail |
+| Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | One member: the on-call tech's extension (rings their 3CX app), set by the Worker. ~30 s, no answer → 8006. Never a member's voicemail |
 | Queue **8006** On-Call Management | 3CX | **As configured today**: Hunt Matt Teli 1200 → Ben Johnson 2000 → Matt Retter 2002 → Rose Retter 1000, 25 s each, max wait 85 s, then Matt Teli's mobile |
 | **Google Sheet** "On-call schedule" (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group (Peter, Jeremiah, Lou, Julian, Brandon, Open) is not rung |
 | **Cloudflare Worker** `after-hours` | Cloudflare | Cron: on-call sync and status check, ticket sweep, paging for unanswered emergencies |
