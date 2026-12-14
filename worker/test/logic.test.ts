@@ -109,36 +109,41 @@ function fakeDir(affs: Affiliation[], companies: Company[] = []): AcceloDirector
 const ph = { companyId: "999", affiliationId: "9990" };
 
 describe("matchCaller", () => {
-  it("matches a direct line by caller ID", async () => {
+  it("matches by the callback number the caller gave", async () => {
     const dir = fakeDir([aff("1", "10", "Pat", "Smith", "6786803502")]);
-    const m = await matchCaller(dir, { callerId: "+16786803502", callbackNumber: null, email: null, name: null, company: null }, ph);
+    const m = await matchCaller(dir, { callbackNumber: "678-680-3502", email: null, name: null, company: null }, ph);
     expect(m).toMatchObject({ method: "phone", affiliationId: "1" });
+  });
+  it("never uses the caller ID: nothing said → placeholder", async () => {
+    const dir = fakeDir([aff("1", "10", "Pat", "Smith", "6786803502")]);
+    const m = await matchCaller(dir, { callbackNumber: null, email: null, name: null, company: null }, ph);
+    expect(m).toMatchObject({ method: "placeholder" });
   });
   it("shared main line: narrows by name", async () => {
     const dir = fakeDir([aff("1", "10", "Pat", "Smith", "7705550100"), aff("2", "10", "Lee", "Jones", "7705550100")]);
-    const m = await matchCaller(dir, { callerId: "7705550100", callbackNumber: null, email: null, name: "Lee Jones", company: null }, ph);
+    const m = await matchCaller(dir, { callbackNumber: "7705550100", email: null, name: "Lee Jones", company: null }, ph);
     expect(m).toMatchObject({ method: "phone", affiliationId: "2" });
   });
   it("shared main line, unknown person → company only", async () => {
     const dir = fakeDir([aff("1", "10", "Pat", "Smith", "7705550100"), aff("2", "10", "Lee", "Jones", "7705550100")]);
-    const m = await matchCaller(dir, { callerId: "7705550100", callbackNumber: null, email: null, name: "Sam", company: null }, ph);
+    const m = await matchCaller(dir, { callbackNumber: "7705550100", email: null, name: "Sam", company: null }, ph);
     expect(m).toMatchObject({ method: "company", companyId: "10", affiliationId: null });
   });
   it("falls back to email", async () => {
     const dir = fakeDir([aff("3", "11", "Kim", "Lee", "", "kim@acme.com")]);
-    const m = await matchCaller(dir, { callerId: "4045550000", callbackNumber: null, email: "Kim@Acme.com", name: null, company: null }, ph);
+    const m = await matchCaller(dir, { callbackNumber: null, email: "Kim@Acme.com", name: null, company: null }, ph);
     expect(m).toMatchObject({ method: "email", affiliationId: "3" });
   });
   it("company + name, then exact company only", async () => {
     const companies = [{ id: "12", name: "Acme Widgets", phone: "" }];
     const dir = fakeDir([aff("4", "12", "Pat", "Smith")], companies);
-    const c = { callerId: null, callbackNumber: null, email: null, company: "Acme Widgets" };
+    const c = { callbackNumber: null, email: null, company: "Acme Widgets" };
     expect(await matchCaller(dir, { ...c, name: "Pat Smith" }, ph)).toMatchObject({ method: "company+name", affiliationId: "4" });
     expect(await matchCaller(dir, { ...c, name: "Nobody" }, ph)).toMatchObject({ method: "company", companyId: "12" });
   });
   it("no fuzzy company-only match; placeholder instead", async () => {
     const dir = fakeDir([], [{ id: "12", name: "Acme Widgets Inc", phone: "" }]);
-    const m = await matchCaller(dir, { callerId: null, callbackNumber: null, email: null, name: null, company: "Acme" }, ph);
+    const m = await matchCaller(dir, { callbackNumber: null, email: null, name: null, company: "Acme" }, ph);
     expect(m).toMatchObject({ method: "placeholder", companyId: "999" });
   });
 });

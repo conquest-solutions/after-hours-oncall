@@ -31,7 +31,7 @@ An AI receptionist answered each call and collected the caller's contact details
 acceptance of the after-hours emergency rate, and details of the problem.
 
 Extract what the caller actually said into the requested fields for a help-desk ticket.
-- Use null for anything not said. Never guess names, emails or numbers.
+- Use null for anything not said. Never guess names, emails or numbers. Use only what the caller said on the call.
 - If the caller spelled an email or name, use the spelled version.
 - emergency_requested is the caller's own choice, not your judgement of urgency.
 - rate_accepted is true only for a clear yes to the after-hours rate.
@@ -40,7 +40,7 @@ Extract what the caller actually said into the requested fields for a help-desk 
 export async function extractCallDetails(
   apiKey: string,
   transcript: string,
-  meta: { callerId: string | null; callerName: string | null; startedAt: string | null },
+  meta: { startedAt: string | null },
 ): Promise<CallDetails> {
   const client = new Anthropic({ apiKey });
   const response = await client.beta.messages.parse({
@@ -54,7 +54,6 @@ export async function extractCallDetails(
       {
         role: "user",
         content:
-          `Caller ID: ${meta.callerId ?? "unknown"} (${meta.callerName ?? "no name"})\n` +
           `Call started: ${meta.startedAt ?? "unknown"}\n\n` +
           `<transcript>\n${transcript}\n</transcript>`,
       },

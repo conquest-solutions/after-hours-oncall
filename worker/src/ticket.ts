@@ -39,7 +39,7 @@ export function ticketBody(t: TicketInput): string {
     ``,
     line("Outcome", LABEL[t.cls.outcome]),
     line("Call time", easternTime(t.startedAt)),
-    line("Caller ID", [t.callerId, t.callerIdName].filter(Boolean).join(" – ")),
+    line("Called from (reference only, not used for matching)", t.callerId),
     line("Name", d?.caller_name),
     line("Company (as given)", d?.company),
     line("Callback number", d?.callback_number),

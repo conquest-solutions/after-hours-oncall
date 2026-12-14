@@ -34,7 +34,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const lines = [
     head,
     who ? `*Caller:* ${esc(who)}` : null,
-    `*Callback:* ${esc(d?.callback_number || a.callerId || "unknown")}`,
+    `*Callback:* ${esc(d?.callback_number || "not given")}`,
     d?.problem ? `*Problem:* ${esc(d.problem)}` : null,
     a.startedAt ? `*Call time:* ${esc(easternTime(a.startedAt) ?? a.startedAt)}` : null,
     a.ticketId

@@ -12,7 +12,6 @@ export interface Match {
 }
 
 export interface Caller {
-  callerId: string | null;
   callbackNumber: string | null;
   email: string | null;
   name: string | null;
@@ -67,7 +66,7 @@ async function byPhone(dir: AcceloDirectory, number: string | null, c: Caller): 
 }
 
 /**
- * Match order (docs/design.md): caller ID -> callback number -> email ->
+ * Match order (docs/design.md): spoken callback number -> email ->
  * company + name -> company only -> placeholder company.
  */
 export async function matchCaller(
@@ -75,9 +74,8 @@ export async function matchCaller(
   c: Caller,
   placeholder: { companyId: string; affiliationId: string },
 ): Promise<Match> {
-  const viaCallerId = await byPhone(dir, c.callerId, c);
-  if (viaCallerId) return viaCallerId;
-  if (c.callbackNumber && !samePhone(c.callbackNumber, c.callerId)) {
+  // Only what the caller said on the call is used: never the caller ID / inbound number.
+  if (c.callbackNumber) {
     const viaCallback = await byPhone(dir, c.callbackNumber, c);
     if (viaCallback) return viaCallback;
   }

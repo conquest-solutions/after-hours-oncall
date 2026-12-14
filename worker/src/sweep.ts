@@ -101,8 +101,6 @@ async function handle(
     // Claude when a key is set; otherwise the rule-based reader (no extra vendor).
     details = env.ANTHROPIC_API_KEY
       ? await extractCallDetails(env.ANTHROPIC_API_KEY, transcript, {
-          callerId: rec.FromCallerNumber,
-          callerName: rec.FromDisplayName,
           startedAt: rec.StartTime,
         })
       : basicExtract(transcript, env.AI_AGENT_EXT);
@@ -123,7 +121,6 @@ async function handle(
   const match = await matchCaller(
     accelo,
     {
-      callerId: rec.FromCallerNumber,
       callbackNumber: details?.callback_number ?? null,
       email: details?.email ?? null,
       name: details?.caller_name ?? null,
