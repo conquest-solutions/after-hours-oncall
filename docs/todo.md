@@ -1,0 +1,44 @@
+# After-hours replacement: remaining to-dos (paused 2026-12-14)
+
+Live today: the AI agent (ext 8100, prompt v8.5) is reachable only on the test number 770-299-4626. The ticket/Slack Worker
+is live (every minute). Real after-hours calls still go to the answering service through ext 5000.
+
+## 1. Housekeeping (Joe)
+- [ ] Move or close test tickets #282132 and #282136 (filed under "After-Hours – Unmatched Caller"). Close the other test tickets from 2026-12-14 too.
+- [ ] Turn the 3CX admin IP restriction back on.
+- [ ] Rotate the 3CX `anservice` API secret and regenerate the Slack webhook (both were pasted in chat). Update the Worker secrets
+      `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
+
+## 2. Remaining agent tests (call 770-299-4626)
+- [ ] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
+- [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@here` about 3–4 min after.
+- [ ] Silence after the greeting.
+- [ ] "Someone is hurt": goes to the emergency questions, no 911 talk, no arguing.
+- [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
+
+## 3. On-call sync (Worker reads the Google Sheet)
+- [ ] Decide how the Worker reads the sheet: Google service account (recommended) or published CSV link.
+- [ ] Parse the `2026` tab (tech column only; Joe Walsh 3002, Tim Nguyen 3003, Charles Loudermilk 3004, Patrick Page 3006,
+      Tom Rowlinson 3001, Dylan Merry 3007).
+- [ ] Create ring group "On-Call" (e.g. 8010): the tech as its one member, about 30 s, no answer → queue 8006, never voicemail. Needs approval.
+- [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
+- [ ] Status check: warn in Slack if the on-call tech's 3CX app is logged out or set to DND at the start of a shift.
+
+## 4. Decisions still open
+- [ ] Confirm shift hours: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM, weeknights 5–10 PM → 8006. Quiet hours 10 PM–8 AM: what happens?
+- [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
+- [ ] Paging for an unanswered emergency beyond Slack `@here` (no mobiles today).
+- [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
+- [ ] Business-hours overflow: the answering service is also used when nobody answers during the day (they call Matt Teli's cell).
+      Needs its own replacement.
+
+## 5. Cutover (needs approval, after hours)
+- [ ] 8002's after-hours route → AI agent 8100 (the fallback stays 8007).
+- [ ] AI agent "Assistant For" → ext 5000 (it's 3000 for testing).
+- [ ] Rename ext 5000 "On-Call Technician" (first "On-Call", last "Technician"), so the 3CX transfer line names no staff.
+- [ ] Ext 5000's routes: never voicemail.
+- [ ] Watch the first night's calls, tickets and Slack posts. Then cancel the answering service (770-578-5011).
+
+## 6. Nice to have
+- [ ] Turn on recording for the on-call queues.
+- [ ] Optional Anthropic API key for better transcript reading (the Worker uses it automatically if the secret is set).
