@@ -12,7 +12,7 @@
     { "binding": "STATE", "id": "77094c6f4ca44150bdc18c72e254f915" }
   ],
   "vars": {
-    "DRY_RUN": "1",
+    "DRY_RUN": "0",
     "PBX_HOST": "csatlanta.ga.3cx.us",
     "PBX_CLIENT_ID": "anservice",
     "AI_AGENT_EXT": "8100",
