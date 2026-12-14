@@ -170,7 +170,11 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
   const rateAnswer = get("rate");
   const rate = rateAnswer ? yesNo(rateAnswer) : null;
 
-  const problem = get("problem") ?? "";
+  // "Actually, it is an emergency. Server is down." → "Server is down." (the Emergency line records the change).
+  const problem = (get("problem") ?? "")
+    .replace(/^(actually,?\s*)?(this|it)\s*(is|'s)\s*(actually\s*)?an emergency[.,!]?\s*/i, "")
+    .replace(/^actually,?\s*/i, "")
+    .trim();
   const notesAnswer = get("notes");
   // "No" / "No, that's it" means nothing to add; a longer answer is a note even if it starts with "no".
   const notes =

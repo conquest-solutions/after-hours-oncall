@@ -87,6 +87,16 @@ describe("basic extraction", () => {
   });
 });
 
+describe("problem text", () => {
+  it("drops a leading change-of-mind phrase", () => {
+    const d = basicExtract(call([
+      [A, "Briefly, what's going on?"], [C, "Actually, it is an emergency. They've taken the hobbits to Isengard"],
+    ]), "8100");
+    expect(d.problem).toBe("They've taken the hobbits to Isengard");
+    expect(d.emergency_requested).toBe(true);
+  });
+});
+
 describe("basic helpers", () => {
   it("picks the last question in a turn", () => {
     expect(lastQuestion("Thanks, John Snow. What's your company name?")).toBe("company");
