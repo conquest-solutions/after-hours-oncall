@@ -50,6 +50,7 @@ describe("classify", () => {
   });
   it("declined rate → help desk", () => {
     expect(classify(details({ emergency_requested: true, rate_accepted: false }), false).outcome).toBe("rate_declined");
+    expect(classify(details({ emergency_requested: true, rate_accepted: null }), false)).toMatchObject({ outcome: "rate_unconfirmed", priority: 2 });
   });
   it("spam → no ticket", () => {
     expect(classify(details({ spam_or_wrong_number: true }), false).outcome).toBe("spam");

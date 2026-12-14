@@ -6,6 +6,7 @@ const LABEL: Record<Classification["outcome"], string> = {
   emergency_answered: "EMERGENCY (answered)",
   emergency_unanswered: "EMERGENCY – NO ONE ANSWERED",
   rate_declined: "After-hours (declined emergency rate)",
+  rate_unconfirmed: "Emergency requested – rate NOT confirmed",
   non_emergency: "After-hours",
   spam: "Spam",
 };

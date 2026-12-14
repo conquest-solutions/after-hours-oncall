@@ -16,7 +16,9 @@ export interface EmergencyAlert {
 }
 
 export function isEmergency(cls: Classification): boolean {
-  return cls.outcome === "emergency_answered" || cls.outcome === "emergency_unanswered";
+  return (
+    cls.outcome === "emergency_answered" || cls.outcome === "emergency_unanswered" || cls.outcome === "rate_unconfirmed"
+  );
 }
 
 export function emergencyMessage(a: EmergencyAlert): { text: string } {
@@ -24,7 +26,9 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const head =
     a.cls.outcome === "emergency_unanswered"
       ? "<!here> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
-      : ":rotating_light: *After-hours emergency* (answered by on-call)";
+      : a.cls.outcome === "rate_unconfirmed"
+        ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
+        : ":rotating_light: *After-hours emergency* (answered by on-call)";
   const who = [d?.caller_name, d?.company ?? (a.match.companyName || null)].filter(Boolean).join(", ");
   const lines = [
     head,

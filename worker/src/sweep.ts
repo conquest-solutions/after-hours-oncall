@@ -13,6 +13,8 @@ export interface SweepResult {
   action: "created" | "would_create" | "skipped" | "waiting" | "error";
   detail: string;
   ticketId?: string;
+  /** Dry run only: the ticket and Slack post it would have made, kept for review. */
+  preview?: { issue: unknown; slack: unknown };
 }
 
 const KEEP = 30 * 24 * 3600; // remember handled calls for 30 days
@@ -169,7 +171,12 @@ async function handle(
     if (isEmergency(cls)) {
       console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldPostSlack: alert(null) }));
     }
-    return { recordingId: rec.Id, action: "would_create", detail: summary };
+    return {
+      recordingId: rec.Id,
+      action: "would_create",
+      detail: summary,
+      preview: { issue, slack: isEmergency(cls) ? alert(null) : null },
+    };
   }
 
   const ticketId = await accelo.createIssue(issue);
