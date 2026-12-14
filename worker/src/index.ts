@@ -5,7 +5,7 @@ import { sweep } from "./sweep";
 export function missingConfig(env: Env): string[] {
   const need: (keyof Env)[] = [
     "PBX_CLIENT_ID", "PBX_CLIENT_SECRET", "ACCELO_DEPLOYMENT", "ACCELO_CLIENT_ID",
-    "ACCELO_CLIENT_SECRET", "ANTHROPIC_API_KEY",
+    "ACCELO_CLIENT_SECRET",
   ];
   return need.filter((k) => {
     const v = String(env[k] ?? "");

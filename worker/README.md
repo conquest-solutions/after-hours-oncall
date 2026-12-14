@@ -36,6 +36,13 @@ Cloudflare Worker. Every 2 minutes it turns each call the 3CX AI agent handled i
     an answered one doesn't. In dry run it only logs the message. A Slack failure is logged and never causes
     a second ticket. Timing: the alert goes out with the ticket, about 2–5 minutes after the call ends.
 
+
+### Transcript reader: rule-based by default, Claude optional
+Without `ANTHROPIC_API_KEY` the Worker reads each transcript with simple rules (`src/basic.ts`): it files each caller
+answer under the question the agent just asked, and prefers what the caller confirmed when the agent read it back
+(name, callback number, emailed spell-back). The ticket then includes the 3CX summary and a note to check the details
+against the recording. To switch to Claude later, add the `ANTHROPIC_API_KEY` secret: no code change or redeploy.
+
 ## Setup
 
 ```bash

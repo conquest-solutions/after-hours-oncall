@@ -2,6 +2,7 @@ import { Accelo } from "./accelo";
 import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify";
 import { isDryRun, num, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
+import { basicExtract } from "./basic";
 import { matchCaller } from "./match";
 import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
 import { emergencyMessage, isEmergency, postSlack } from "./slack";
@@ -95,11 +96,14 @@ async function handle(
   let details: CallDetails | null = null;
   let cls: Classification;
   if (transcript) {
-    details = await extractCallDetails(env.ANTHROPIC_API_KEY, transcript, {
-      callerId: rec.FromCallerNumber,
-      callerName: rec.FromDisplayName,
-      startedAt: rec.StartTime,
-    });
+    // Claude when a key is set; otherwise the rule-based reader (no extra vendor).
+    details = env.ANTHROPIC_API_KEY
+      ? await extractCallDetails(env.ANTHROPIC_API_KEY, transcript, {
+          callerId: rec.FromCallerNumber,
+          callerName: rec.FromDisplayName,
+          startedAt: rec.StartTime,
+        })
+      : basicExtract(transcript, env.AI_AGENT_EXT);
     cls = classify(details, answered);
     // Give the transfer time to ring through before calling it unanswered.
     if (cls.outcome === "emergency_unanswered" && details.transfer_attempted && ageMin < HANDOFF_MIN) {
@@ -134,6 +138,7 @@ async function handle(
     callerIdName: rec.FromDisplayName,
     details,
     summary: rec.Summary,
+    extractedBy: env.ANTHROPIC_API_KEY ? "claude" : "basic",
     cls,
     match,
     pbxHost: env.PBX_HOST,

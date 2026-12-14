@@ -17,6 +17,8 @@ export interface TicketInput {
   callerIdName: string | null;
   details: CallDetails | null; // null when there was no transcript
   summary: string | null;
+  /** Which reader filled in the details: Claude, or the rule-based reader (no API key). */
+  extractedBy?: "claude" | "basic";
   cls: Classification;
   match: Match;
   pbxHost: string;
@@ -49,7 +51,10 @@ export function ticketBody(t: TicketInput): string {
     line("Error message", d?.error_message),
     line("Notes", d?.notes),
     d ? null : `No transcript was available. Listen to the recording in 3CX (Recordings, id ${t.recordingId}).`,
-    d ? null : line("3CX summary", t.summary),
+    d && t.extractedBy !== "basic" ? null : line("3CX summary", t.summary),
+    d && t.extractedBy === "basic"
+      ? "Details were read from the transcript by simple rules. Check them against the recording before relying on them."
+      : null,
     ``,
     line("Accelo match", `${t.match.method}${t.match.contactName ? ` (${t.match.contactName})` : ""}`),
     t.match.method === "placeholder" || t.match.method === "company"

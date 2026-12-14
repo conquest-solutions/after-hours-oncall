@@ -14,7 +14,8 @@ export interface Env {
   ACCELO_PLACEHOLDER_COMPANY_ID: string;
   ACCELO_PLACEHOLDER_AFFILIATION_ID: string;
 
-  ANTHROPIC_API_KEY: string;
+  /** Optional. Set it to read transcripts with Claude; without it the rule-based reader is used. */
+  ANTHROPIC_API_KEY?: string;
   SLACK_WEBHOOK_URL: string; // incoming webhook for the on-call channel (secret)
   RUN_TOKEN: string;
 
