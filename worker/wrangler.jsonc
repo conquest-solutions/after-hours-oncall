@@ -1,0 +1,27 @@
+{
+  // After-hours on-call Worker. Phase 1, step 1: ticket sweep (dry run by default).
+  // Secrets are set with `wrangler secret put` (or .dev.vars locally), never here.
+  "name": "after-hours-oncall",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["*/2 * * * *"] },
+  "observability": { "enabled": true },
+  "kv_namespaces": [
+    // Create with: npx wrangler kv namespace create STATE  (then paste the id here)
+    { "binding": "STATE", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ],
+  "vars": {
+    "DRY_RUN": "1",
+    "PBX_HOST": "csatlanta.ga.3cx.us",
+    "PBX_CLIENT_ID": "REPLACE_WITH_3CX_CLIENT_ID",
+    "AI_AGENT_EXT": "8100",
+    "IGNORE_DNS": "8002,8007,8008",
+    "ACCELO_DEPLOYMENT": "REPLACE_WITH_ACCELO_DEPLOYMENT",
+    "ACCELO_PLACEHOLDER_COMPANY_ID": "",
+    "ACCELO_PLACEHOLDER_AFFILIATION_ID": "",
+    "LOOKBACK_HOURS": "6",
+    "TRANSCRIPT_WAIT_MIN": "20",
+    "ANSWER_WINDOW_MIN": "45"
+  }
+}

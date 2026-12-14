@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `wrangler dev` (gitignored). In production use `wrangler secret put NAME`.
+PBX_CLIENT_SECRET=
+ACCELO_CLIENT_ID=
+ACCELO_CLIENT_SECRET=
+ANTHROPIC_API_KEY=
+RUN_TOKEN=

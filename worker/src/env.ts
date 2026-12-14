@@ -1,0 +1,31 @@
+export interface Env {
+  STATE: KVNamespace;
+
+  DRY_RUN: string;
+  PBX_HOST: string;
+  PBX_CLIENT_ID: string;
+  PBX_CLIENT_SECRET: string;
+  AI_AGENT_EXT: string;
+  IGNORE_DNS: string;
+
+  ACCELO_DEPLOYMENT: string;
+  ACCELO_CLIENT_ID: string;
+  ACCELO_CLIENT_SECRET: string;
+  ACCELO_PLACEHOLDER_COMPANY_ID: string;
+  ACCELO_PLACEHOLDER_AFFILIATION_ID: string;
+
+  ANTHROPIC_API_KEY: string;
+  RUN_TOKEN: string;
+
+  LOOKBACK_HOURS: string;
+  TRANSCRIPT_WAIT_MIN: string;
+  ANSWER_WINDOW_MIN: string;
+}
+
+/** Anything other than an explicit "0" is a dry run. */
+export const isDryRun = (env: Env): boolean => env.DRY_RUN !== "0";
+
+export const num = (v: string | undefined, fallback: number): number => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};

@@ -1,0 +1,150 @@
+import { Accelo } from "./accelo";
+import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify";
+import { isDryRun, num, type Env } from "./env";
+import { extractCallDetails, type CallDetails } from "./extract";
+import { matchCaller } from "./match";
+import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
+import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
+
+export interface SweepResult {
+  recordingId: number;
+  action: "created" | "would_create" | "skipped" | "waiting" | "error";
+  detail: string;
+  ticketId?: string;
+}
+
+const KEEP = 30 * 24 * 3600; // remember handled calls for 30 days
+const HANDOFF_MIN = 3; // minutes after the AI call ends before an emergency counts as unanswered
+
+/**
+ * Ticket sweep: every call the AI agent handled becomes one Accelo ticket.
+ * Dry run (default) logs the ticket it would create and remembers the call
+ * under a separate key, so turning DRY_RUN off later starts fresh.
+ */
+export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> {
+  const dry = isDryRun(env);
+  const prefix = dry ? "dry:" : "done:";
+
+  const lock = await env.STATE.get("lock:sweep");
+  if (lock) return [];
+  await env.STATE.put("lock:sweep", now.toISOString(), { expirationTtl: 120 });
+
+  const results: SweepResult[] = [];
+  try {
+    const pbx = new Pbx(env);
+    const accelo = new Accelo(env);
+    const since = new Date(now.getTime() - num(env.LOOKBACK_HOURS, 6) * 3600_000);
+    const recordings = await pbx.agentRecordings(since);
+
+    for (const rec of recordings) {
+      if (await env.STATE.get(prefix + rec.Id)) continue;
+      try {
+        const r = await handle(env, pbx, accelo, rec, now, dry);
+        results.push(r);
+        if (r.action !== "waiting") {
+          await env.STATE.put(prefix + rec.Id, JSON.stringify({ ...r, at: now.toISOString() }), { expirationTtl: KEEP });
+        }
+      } catch (e) {
+        // Not remembered: the next run retries it.
+        results.push({ recordingId: rec.Id, action: "error", detail: String(e) });
+      }
+    }
+  } finally {
+    await env.STATE.delete("lock:sweep");
+  }
+
+  for (const r of results) console.log(JSON.stringify({ job: "ticket-sweep", dry, ...r }));
+  return results;
+}
+
+async function handle(
+  env: Env,
+  pbx: Pbx,
+  accelo: Accelo,
+  rec: AgentRecording,
+  now: Date,
+  dry: boolean,
+): Promise<SweepResult> {
+  if (!rec.EndTime) return { recordingId: rec.Id, action: "waiting", detail: "call still in progress" };
+
+  const ended = new Date(rec.EndTime);
+  const ageMin = (now.getTime() - ended.getTime()) / 60_000;
+  const transcript = rec.Transcription?.trim() || null;
+  if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 20)) {
+    return { recordingId: rec.Id, action: "waiting", detail: "transcript not ready" };
+  }
+
+  // The hand-off to ext 5000 rings the tech and then the managers (up to ~2 min),
+  // and starts as the AI segment ends. Look for an answer in the window after the call started.
+  const started = new Date(rec.StartTime ?? rec.EndTime);
+  const windowEnd = new Date(started.getTime() + num(env.ANSWER_WINDOW_MIN, 45) * 60_000);
+  const segments = rec.FromCallerNumber ? await pbx.segmentsFrom(rec.FromCallerNumber, started, windowEnd) : [];
+  const answered = humanAnswered(
+    segments,
+    env.AI_AGENT_EXT,
+    env.IGNORE_DNS.split(",").map((s) => s.trim()).filter(Boolean),
+  );
+
+  let details: CallDetails | null = null;
+  let cls: Classification;
+  if (transcript) {
+    details = await extractCallDetails(env.ANTHROPIC_API_KEY, transcript, {
+      callerId: rec.FromCallerNumber,
+      callerName: rec.FromDisplayName,
+      startedAt: rec.StartTime,
+    });
+    cls = classify(details, answered);
+    // Give the transfer time to ring through before calling it unanswered.
+    if (cls.outcome === "emergency_unanswered" && details.transfer_attempted && ageMin < HANDOFF_MIN) {
+      return { recordingId: rec.Id, action: "waiting", detail: "transfer may still be ringing" };
+    }
+  } else {
+    // No transcript: open a normal ticket at High so someone listens to the recording.
+    cls = { outcome: "non_emergency", issueType: ISSUE_TYPE.helpDesk, priority: PRIORITY.high, needsPaging: false };
+  }
+
+  if (cls.outcome === "spam") {
+    return { recordingId: rec.Id, action: "skipped", detail: "spam or wrong number" };
+  }
+
+  const match = await matchCaller(
+    accelo,
+    {
+      callerId: rec.FromCallerNumber,
+      callbackNumber: details?.callback_number ?? null,
+      email: details?.email ?? null,
+      name: details?.caller_name ?? null,
+      company: details?.company ?? null,
+    },
+    { companyId: env.ACCELO_PLACEHOLDER_COMPANY_ID, affiliationId: env.ACCELO_PLACEHOLDER_AFFILIATION_ID },
+  );
+  if (!match.companyId) throw new Error("caller not matched and ACCELO_PLACEHOLDER_COMPANY_ID is not set");
+
+  const input: TicketInput = {
+    recordingId: rec.Id,
+    startedAt: rec.StartTime,
+    callerId: rec.FromCallerNumber,
+    callerIdName: rec.FromDisplayName,
+    details,
+    summary: rec.Summary,
+    cls,
+    match,
+    pbxHost: env.PBX_HOST,
+  };
+  const issue = {
+    title: ticketTitle(input),
+    typeId: cls.issueType,
+    priorityId: cls.priority,
+    companyId: match.companyId,
+    affiliationId: match.affiliationId,
+    description: ticketBody(input),
+  };
+  const summary = `${cls.outcome} → ${match.companyName || match.companyId} via ${match.method}: ${issue.title}`;
+
+  if (dry) {
+    console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldCreate: issue }));
+    return { recordingId: rec.Id, action: "would_create", detail: summary };
+  }
+  const ticketId = await accelo.createIssue(issue);
+  return { recordingId: rec.Id, action: "created", detail: summary, ticketId };
+}

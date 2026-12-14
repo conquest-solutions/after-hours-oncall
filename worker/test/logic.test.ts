@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import type { AcceloDirectory, Affiliation, Company } from "../src/accelo";
+import { classify } from "../src/classify";
+import type { CallDetails } from "../src/extract";
+import { matchCaller } from "../src/match";
+import { humanAnswered, type CallSegment } from "../src/pbx";
+import { dashedTail, last10, samePhone } from "../src/phone";
+
+const details = (over: Partial<CallDetails> = {}): CallDetails => ({
+  title: "Server down",
+  caller_name: "Pat Smith",
+  company: "Acme Widgets",
+  callback_number: null,
+  email: null,
+  problem: "Server is down",
+  who_or_what_affected: null,
+  device_or_system: null,
+  when_started: null,
+  error_message: null,
+  best_callback_time: null,
+  emergency_requested: false,
+  rate_accepted: null,
+  transfer_attempted: false,
+  spam_or_wrong_number: false,
+  notes: null,
+  ...over,
+});
+
+describe("phone", () => {
+  it("normalizes", () => {
+    expect(last10("+1 (678) 680-3502")).toBe("6786803502");
+    expect(dashedTail("16786803502")).toBe("680-3502");
+    expect(samePhone("678-680-3502", "+16786803502")).toBe(true);
+    expect(samePhone("", "")).toBe(false);
+  });
+});
+
+describe("classify", () => {
+  it("non-emergency → help desk, medium", () => {
+    expect(classify(details(), false)).toMatchObject({ outcome: "non_emergency", issueType: 14, priority: 3 });
+  });
+  it("accepted emergency, answered → emergency, high", () => {
+    const c = classify(details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true }), true);
+    expect(c).toMatchObject({ outcome: "emergency_answered", issueType: 18, priority: 2, needsPaging: false });
+  });
+  it("accepted emergency, nobody answered → urgent + paging", () => {
+    const c = classify(details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true }), false);
+    expect(c).toMatchObject({ outcome: "emergency_unanswered", issueType: 18, priority: 1, needsPaging: true });
+  });
+  it("declined rate → help desk", () => {
+    expect(classify(details({ emergency_requested: true, rate_accepted: false }), false).outcome).toBe("rate_declined");
+  });
+  it("spam → no ticket", () => {
+    expect(classify(details({ spam_or_wrong_number: true }), false).outcome).toBe("spam");
+  });
+});
+
+describe("humanAnswered", () => {
+  const seg = (DstDn: string, CallAnswered: boolean, DstExternal = false): CallSegment => ({
+    SegmentStartTime: "2026-12-14T03:00:00Z", CallAnswered, DstDn, DstDisplayName: null, DstExternal, DstCallerNumber: null,
+  });
+  it("ignores the AI agent and IVRs", () => {
+    expect(humanAnswered([seg("8100", true), seg("8002", true), seg("5000", false)], "8100", ["8002"])).toBe(false);
+  });
+  it("counts a tech or forwarded mobile", () => {
+    expect(humanAnswered([seg("8100", true), seg("5000", true, true)], "8100", ["8002"])).toBe(true);
+  });
+});
+
+const aff = (id: string, companyId: string, first: string, last: string, phone = "", email = ""): Affiliation => ({
+  id, phone, mobile: "", email,
+  company: { id: companyId, name: `Co ${companyId}` },
+  contact: { id: `c${id}`, firstname: first, surname: last },
+});
+
+function fakeDir(affs: Affiliation[], companies: Company[] = []): AcceloDirectory {
+  return {
+    async searchAffiliations(text) {
+      const t = text.toLowerCase();
+      return affs.filter((a) => a.phone.replace(/\D/g, "").includes(t.replace(/\D/g, "") || "~") || a.email.toLowerCase().includes(t));
+    },
+    async companyAffiliations(id) { return affs.filter((a) => a.company.id === id); },
+    async searchCompanies(text) { return companies.filter((c) => c.name.toLowerCase().includes(text.toLowerCase())); },
+  };
+}
+const ph = { companyId: "999", affiliationId: "9990" };
+
+describe("matchCaller", () => {
+  it("matches a direct line by caller ID", async () => {
+    const dir = fakeDir([aff("1", "10", "Pat", "Smith", "6786803502")]);
+    const m = await matchCaller(dir, { callerId: "+16786803502", callbackNumber: null, email: null, name: null, company: null }, ph);
+    expect(m).toMatchObject({ method: "phone", affiliationId: "1" });
+  });
+  it("shared main line: narrows by name", async () => {
+    const dir = fakeDir([aff("1", "10", "Pat", "Smith", "7705550100"), aff("2", "10", "Lee", "Jones", "7705550100")]);
+    const m = await matchCaller(dir, { callerId: "7705550100", callbackNumber: null, email: null, name: "Lee Jones", company: null }, ph);
+    expect(m).toMatchObject({ method: "phone", affiliationId: "2" });
+  });
+  it("shared main line, unknown person → company only", async () => {
+    const dir = fakeDir([aff("1", "10", "Pat", "Smith", "7705550100"), aff("2", "10", "Lee", "Jones", "7705550100")]);
+    const m = await matchCaller(dir, { callerId: "7705550100", callbackNumber: null, email: null, name: "Sam", company: null }, ph);
+    expect(m).toMatchObject({ method: "company", companyId: "10", affiliationId: null });
+  });
+  it("falls back to email", async () => {
+    const dir = fakeDir([aff("3", "11", "Kim", "Lee", "", "kim@acme.com")]);
+    const m = await matchCaller(dir, { callerId: "4045550000", callbackNumber: null, email: "Kim@Acme.com", name: null, company: null }, ph);
+    expect(m).toMatchObject({ method: "email", affiliationId: "3" });
+  });
+  it("company + name, then exact company only", async () => {
+    const companies = [{ id: "12", name: "Acme Widgets", phone: "" }];
+    const dir = fakeDir([aff("4", "12", "Pat", "Smith")], companies);
+    const c = { callerId: null, callbackNumber: null, email: null, company: "Acme Widgets" };
+    expect(await matchCaller(dir, { ...c, name: "Pat Smith" }, ph)).toMatchObject({ method: "company+name", affiliationId: "4" });
+    expect(await matchCaller(dir, { ...c, name: "Nobody" }, ph)).toMatchObject({ method: "company", companyId: "12" });
+  });
+  it("no fuzzy company-only match; placeholder instead", async () => {
+    const dir = fakeDir([], [{ id: "12", name: "Acme Widgets Inc", phone: "" }]);
+    const m = await matchCaller(dir, { callerId: null, callbackNumber: null, email: null, name: null, company: "Acme" }, ph);
+    expect(m).toMatchObject({ method: "placeholder", companyId: "999" });
+  });
+});
