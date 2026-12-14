@@ -1,6 +1,7 @@
 import type { Classification } from "./classify";
 import type { CallDetails } from "./extract";
 import type { Match } from "./match";
+import { easternTime } from "./phone";
 
 const LABEL: Record<Classification["outcome"], string> = {
   emergency_answered: "EMERGENCY (answered)",
@@ -37,7 +38,7 @@ export function ticketBody(t: TicketInput): string {
     `Opened automatically from an after-hours call to the AI receptionist.`,
     ``,
     line("Outcome", LABEL[t.cls.outcome]),
-    line("Call time", t.startedAt),
+    line("Call time", easternTime(t.startedAt)),
     line("Caller ID", [t.callerId, t.callerIdName].filter(Boolean).join(" – ")),
     line("Name", d?.caller_name),
     line("Company (as given)", d?.company),

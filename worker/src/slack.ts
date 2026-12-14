@@ -1,3 +1,4 @@
+import { easternTime } from "./phone";
 import type { Classification } from "./classify";
 import type { CallDetails } from "./extract";
 import type { Match } from "./match";
@@ -35,7 +36,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
     who ? `*Caller:* ${esc(who)}` : null,
     `*Callback:* ${esc(d?.callback_number || a.callerId || "unknown")}`,
     d?.problem ? `*Problem:* ${esc(d.problem)}` : null,
-    a.startedAt ? `*Call time:* ${esc(a.startedAt)}` : null,
+    a.startedAt ? `*Call time:* ${esc(easternTime(a.startedAt) ?? a.startedAt)}` : null,
     a.ticketId
       ? `*Ticket:* ${a.ticketUrl ? `<${a.ticketUrl}|#${a.ticketId}>` : `#${a.ticketId}`}`
       : "*Ticket:* not created (dry run)",

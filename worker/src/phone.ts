@@ -14,3 +14,15 @@ export function samePhone(a: string | null | undefined, b: string | null | undef
   const x = last10(a);
   return x.length === 10 && x === last10(b);
 }
+
+/** "2026-12-14T16:26:41Z" → "Mon Dec 14, 11:26 AM ET" (the office's time zone). */
+export function easternTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return (
+    d.toLocaleString("en-US", {
+      timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    }) + " ET"
+  );
+}
