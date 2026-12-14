@@ -128,6 +128,9 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
    Keep 8007 and the answering-service forward as a one-click rollback for 30 days, then cancel the answering service.
 
 ## Open
+- [ ] **Business-hours overflow (come back to this):** today the answering service is also used during business hours
+      when nobody picks up at all; the service then calls Matt Teli's cell. Cutting over must not drop this path.
+      Find where 3CX sends daytime no-answer calls to 5000/770-578-5011 and decide the replacement (AI agent, 8006, etc.).
 - [ ] **Quiet hours (draft 10 PM–8 AM ET)**: confirm with techs and management. Do they apply to weeknight managers? Does a true
       overnight emergency wake anyone? Same on weekends and holidays? Times live in the Sheet's `Settings` tab.
 - [ ] 8006's final step is Matt Teli's mobile (as configured). If it isn't answered, the caller ends up in his cell voicemail,
