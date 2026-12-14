@@ -9,9 +9,10 @@ Replaces the outside answering service (770-578-5011).
 | Piece | Where | Does |
 |---|---|---|
 | AI agent **"Conquest After-Hours"** (Personal Assistant, Assistant For = ext 5000) | 3CX | Answers after-hours calls, collects details, gets the emergency-rate yes, transfers emergencies |
-| Ext **5000** "Answering Service" | 3CX | Hand-off point. Its forwarding is set by the Worker: on-call tech's mobile (weekend/holiday) or 8006 (weeknight) |
+| Ext **5000** "Answering Service" (rename "On-Call Team" at cutover) | 3CX | Hand-off point. Forwards to ring group "On-Call" (weekend/holiday shift) or 8006 (weeknight), set by the Worker |
+| Ring group **"On-Call"** (new, e.g. 8010) | 3CX | One member: the on-call tech's extension (rings their 3CX app), set by the Worker. ~30 s, no answer → 8006. Never a member's voicemail |
 | Queue **8006** On-Call Management | 3CX | **As configured today**: Hunt Matt Teli 1200 → Ben Johnson 2000 → Matt Retter 2002 → Rose Retter 1000, 25 s each, max wait 85 s, then Matt Teli's mobile |
-| **Google Sheet** (`OnCall`, `Holidays`, `Settings`) | Google | Who's on call, holidays, quiet hours |
+| **Google Sheet** "On-call schedule" (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group (Peter, Jeremiah, Lou, Julian, Brandon, Open) is not rung |
 | **Cloudflare Worker** `after-hours` | Cloudflare | Cron: on-call sync and status check, ticket sweep, paging for unanswered emergencies |
 | **Accelo API** | Accelo | Tickets under the matched contact and company |
 | **Telnyx API** | Telnyx | SMS and voice paging |
@@ -38,12 +39,12 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
            ├─ not a clear yes → ask once more → still no → NO path
            └─ YES ─▶ "connecting you to our on-call team" → Urgent: Interrupt Boss → ext 5000
                      │
-                     │ QUIET HOURS (draft 10 PM–7 AM, to be confirmed): nobody is rung. The AI takes full details
+                     │ QUIET HOURS (draft 10 PM–8 AM, to be confirmed): nobody is rung. The AI takes full details
                      │ and tells the caller the on-call team calls back from 7 AM.
                      │ ▶ TICKET Urgent + texts to the team; paging calls start at the end of quiet hours
                      ▼
               ext 5000 forwarding (set by the Worker):
-                weekend/holiday shift → on-call tech's MOBILE (~18 s, shorter than carrier voicemail) → no answer/busy/declined → 8006
+                weekend/holiday shift → ring group: on-call tech's 3CX app (~30 s) → no answer/busy/declined → 8006
                 weeknight             → 8006
                      ▼
               8006 managers (as configured) → Matt Teli's mobile
@@ -55,11 +56,14 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 ## Worker logic (one Worker, cron every 2 min, dry run by default)
 
 ### 1. On-call sync and status check
-- Reads the Sheet: Google service account (Viewer), or the published CSV.
-- On a shift change it sets **ext 5000's forwarding**:
-  - weekend/holiday shift → the tech's mobile (from their 3CX user record, or the Sheet), no answer → 8006
-  - weeknight → 8006
-  - quiet hours → the quiet-hours destination (see Open)
+- Reads the existing "On-call schedule" Sheet (current year's tab): Google service account (Viewer).
+  Parses the row labels into dates; the tech column with an x is on call. Techs only (decided 2026-12-14).
+- **Shift hours (draft, Joe to confirm):** Friday 5–10 PM (the tech from the following weekend's row);
+  Saturday, Sunday and holidays 8 AM–10 PM. Outside those: weeknights 5–10 PM → 8006; 10 PM–8 AM → quiet hours.
+- On a shift change it sets the **"On-Call" ring group** member to the tech's extension and points ext 5000 at it;
+  off shift, ext 5000 → 8006. No mobile numbers are used (techs answer in the 3CX app).
+- A weekend with no row in the Sheet (e.g. the 2026 tab skips Jun 8–Aug 21, a mistake to be filled in): use 8006 and
+  post a Slack warning.
 - **Status check** at shift start, then every 5 min during live hours: if the on-call tech's 3CX status isn't **Available**, the Worker
   sets it to Available, saves the previous status, and texts the tech. It restores the previous status at shift end.
 - Messages the tech at shift start. Alerts the managers if the next 48 h have no one scheduled or a sync fails.
@@ -124,7 +128,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
    Keep 8007 and the answering-service forward as a one-click rollback for 30 days, then cancel the answering service.
 
 ## Open
-- [ ] **Quiet hours (draft 10 PM–7 AM ET)**: confirm with techs and management. Do they apply to weeknight managers? Does a true
+- [ ] **Quiet hours (draft 10 PM–8 AM ET)**: confirm with techs and management. Do they apply to weeknight managers? Does a true
       overnight emergency wake anyone? Same on weekends and holidays? Times live in the Sheet's `Settings` tab.
 - [ ] 8006's final step is Matt Teli's mobile (as configured). If it isn't answered, the caller ends up in his cell voicemail,
       not back with the AI. Decide whether to keep that.
@@ -132,6 +136,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Test: does the AI recognize a call that was sent back to it (the "no one answered" path)?
 - [ ] Add Cloudflare IPv6 ranges to the admin whitelist; then confirm a Worker gets a System Owner token.
 - [ ] Create the Accelo placeholder company "After-Hours – Unmatched Caller".
-- [ ] Add mobile numbers in 3CX for Tim Nguyen 3003, Tom Rowlinson 3001 and Charles Loudermilk 3004 (or keep them in the Sheet).
+- [ ] Confirm shift hours (draft: Fri 5–10 PM; Sat/Sun/holidays 8 AM–10 PM) and quiet hours 10 PM–8 AM.
+- [ ] Fill in the missing 2026 rows (Jun 8–Aug 21).
 - [ ] Tech rotation: Page 3006, Walsh 3002, Nguyen 3003, Merry 3007, Loudermilk 3004, Rowlinson 3001 (paired field tech later).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
