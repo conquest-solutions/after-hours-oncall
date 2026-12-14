@@ -62,6 +62,10 @@ describe("humanAnswered", () => {
   it("ignores the AI agent and IVRs", () => {
     expect(humanAnswered([seg("8100", true), seg("8002", true), seg("5000", false)], "8100", ["8002"])).toBe(false);
   });
+  it("a transfer to 911 is not an answer", () => {
+    const s911 = { ...seg("", true, true), DstCallerNumber: "911" };
+    expect(humanAnswered([seg("8100", true), s911], "8100", [])).toBe(false);
+  });
   it("counts a tech or forwarded mobile", () => {
     expect(humanAnswered([seg("8100", true), seg("5000", true, true)], "8100", ["8002"])).toBe(true);
   });

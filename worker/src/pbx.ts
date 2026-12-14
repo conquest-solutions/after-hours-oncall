@@ -105,5 +105,17 @@ export class Pbx {
  */
 export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): boolean {
   const skip = new Set([aiExt, ...ignoreDns]);
-  return segments.some((s) => s.CallAnswered === true && !skip.has(s.DstDn ?? ""));
+  return segments.some(
+    (s) =>
+      s.CallAnswered === true &&
+      !skip.has(s.DstDn ?? "") &&
+      !isEmergencyNumber(s.DstCallerNumber) &&
+      !isEmergencyNumber(s.DstDn),
+  );
+}
+
+/** A transfer to 911/933 is not our on-call team picking up. */
+function isEmergencyNumber(n: string | null): boolean {
+  const d = (n ?? "").replace(/\D/g, "");
+  return d === "911" || d === "933" || d === "1911";
 }
