@@ -14,7 +14,7 @@
   "vars": {
     "DRY_RUN": "1",
     "PBX_HOST": "csatlanta.ga.3cx.us",
-    "PBX_CLIENT_ID": "REPLACE_WITH_3CX_CLIENT_ID",
+    "PBX_CLIENT_ID": "anservice",
     "AI_AGENT_EXT": "8100",
     "IGNORE_DNS": "8002,8007,8008",
     "ACCELO_DEPLOYMENT": "conquestsolutions",
