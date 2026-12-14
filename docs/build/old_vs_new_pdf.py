@@ -1,0 +1,195 @@
+"""Builds docs/after-hours-old-vs-new.pdf (the old answering-service on-call flow vs. the new one).
+
+Run from the repo root:  python3 docs/build/old_vs_new_pdf.py
+"""
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
+
+OUT = "docs/after-hours-old-vs-new.pdf"
+NAVY = colors.HexColor("#1F3A5F")
+RED = colors.HexColor("#9B2C2C")
+GREEN = colors.HexColor("#22663B")
+GREY = colors.HexColor("#5A6270")
+LIGHT = colors.HexColor("#EEF2F7")
+RULE = colors.HexColor("#C9D2DE")
+
+ss = getSampleStyleSheet()
+H1 = ParagraphStyle("H1", parent=ss["Title"], fontName="Helvetica-Bold", fontSize=20, leading=24, textColor=NAVY,
+                    alignment=TA_LEFT, spaceAfter=2)
+SUB = ParagraphStyle("SUB", parent=ss["Normal"], fontSize=9.5, textColor=GREY, spaceAfter=10)
+H2 = ParagraphStyle("H2", parent=ss["Heading2"], fontName="Helvetica-Bold", fontSize=13, leading=16, textColor=NAVY,
+                    spaceBefore=10, spaceAfter=4)
+BODY = ParagraphStyle("BODY", parent=ss["Normal"], fontSize=9.5, leading=13)
+SMALL = ParagraphStyle("SMALL", parent=BODY, fontSize=8.5, leading=11)
+CELL = ParagraphStyle("CELL", parent=BODY, fontSize=8.8, leading=11.5)
+CELLB = ParagraphStyle("CELLB", parent=CELL, fontName="Helvetica-Bold")
+STEP = ParagraphStyle("STEP", parent=BODY, leftIndent=14, bulletIndent=2, spaceAfter=1.5)
+
+
+def steps(items, color):
+    return [Paragraph(t, STEP, bulletText=f"{i}.") for i, t in enumerate(items, 1)]
+
+
+def bullets(items):
+    return [Paragraph(t, STEP, bulletText="•") for t in items]
+
+
+def box(title, color, flow):
+    inner = [Paragraph(f'<font color="{color.hexval().replace("0x", "#")}"><b>{title}</b></font>', BODY), Spacer(1, 3)] + flow
+    t = Table([[inner]], colWidths=[3.45 * inch])
+    t.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.8, color), ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 8), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]))
+    return t
+
+
+old_flow = steps([
+    "Caller reaches the after-hours menu and presses 2 for an emergency (silence counts as an emergency too).",
+    "A recorded rate notice plays, then the call is forwarded to the <b>outside answering service</b>.",
+    "The service takes a message and calls our on-call line back.",
+    "Queue 8005 rings <b>every tech logged in</b> from the daytime help desk queue for 30 seconds, "
+    "whether or not they're on call.",
+    "No answer: the managers queue (8006), then Matt Teli's mobile, but only if the service stays on the line long enough.",
+    "No automatic ticket, and no recording of the on-call legs.",
+], RED)
+
+new_flow = steps([
+    "Caller reaches our own <b>3CX AI receptionist</b> (recorded). It takes name, company, callback number and email, "
+    "and reads them back.",
+    "It asks if it's an emergency. If it isn't: one short question about the problem, then "
+    "“anything else to note?”, and a ticket.",
+    "Emergency: the caller must clearly accept the after-hours rate, then the AI <b>transfers the live call</b>.",
+    "It rings <b>only the tech on call</b> (from our Google Sheet schedule) on their 3CX app, about 30 seconds.",
+    "No answer: straight to the managers queue (8006). Never an extension voicemail.",
+    "Within about a minute: an <b>Accelo ticket</b> under the matched client, plus a <b>Slack alert</b> for emergencies "
+    "(<b>@here</b> if nobody answered).",
+], GREEN)
+
+compare_rows = [
+    ["", "Old way (answering service)", "New way (AI + on-call routing)"],
+    ["Who answers", "Outside service, which re-dials us", "Our own AI receptionist, on our phone system"],
+    ["Who gets rung", "Anyone logged in to the help desk queue", "Only the tech on call, from the Sheet"],
+    ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
+    ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
+    ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @here"],
+    ["Ticket", "No automatic ticket", "Automatic, about 1 minute after the call"],
+    ["Client match", "Manual", "From what the caller says: number, email, name, company"],
+    ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
+    ["Visibility", "None until someone reports it", "Slack alert for every emergency"],
+    ["On-call readiness", "Not checked", "During shifts the Worker logs the tech in and sets them Available"],
+    ["Ongoing cost", "Answering-service bill", "OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],
+]
+
+
+def compare_table():
+    head = ParagraphStyle("HEAD", parent=CELLB, textColor=colors.white)
+    data = [[Paragraph(c, head if r == 0 else CELLB if i == 0 else CELL) for i, c in enumerate(row)]
+            for r, row in enumerate(compare_rows)]
+    t = Table(data, colWidths=[1.25 * inch, 2.85 * inch, 2.9 * inch], repeatRows=1)
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT]),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    return t
+
+
+incident = [
+    ["Time (ET)", "What happened"],
+    ["8:18", "Emergency call reaches the answering service"],
+    ["8:23", "The service calls back: queue 8005 rings logged-in techs for 30 s. None were on call. No answer"],
+    ["8:24", "Managers queue starts; the service hangs up after 54 s"],
+    ["8:43 – 9:37", "Four retries, each hanging up after 15–23 s, before the 30 s hand-off to the managers"],
+    ["9:44", "A tech calls the client back, <b>about 1 hour 26 minutes</b> after the call"],
+]
+
+
+def incident_table():
+    data = [[Paragraph(c, CELLB if r == 0 else CELL) for c in row] for r, row in enumerate(incident)]
+    t = Table(data, colWidths=[1.0 * inch, 6.0 * inch])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), LIGHT), ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    return t
+
+
+def footer(canvas, doc):
+    canvas.saveState()
+    canvas.setFont("Helvetica", 7.5)
+    canvas.setFillColor(GREY)
+    canvas.drawString(0.75 * inch, 0.5 * inch, "Conquest Solutions • After-hours on-call: old vs. new • Internal")
+    canvas.drawRightString(7.75 * inch, 0.5 * inch, f"Page {doc.page}")
+    canvas.restoreState()
+
+
+story = [
+    Paragraph("After-Hours Calls: Old Way vs. New Way", H1),
+    Paragraph("Conquest Solutions • December 2026 • Status: in testing, not yet live for clients", SUB),
+    Paragraph(
+        "We're replacing the outside after-hours answering service with an AI receptionist on our own 3CX phone system. "
+        "Calls go straight to the tech who is actually on call, and Accelo tickets and Slack alerts are created "
+        "automatically. Clients get a faster, more reliable emergency response, and we stop paying for a service "
+        "that couldn't reach the right person.", BODY),
+    Paragraph("How a call flows", H2),
+    Table([[box("OLD: outside answering service", RED, old_flow), box("NEW: AI receptionist + on-call routing", GREEN, new_flow)]],
+          colWidths=[3.55 * inch, 3.55 * inch],
+          style=TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 0)])),
+    KeepTogether([
+        Paragraph("Why we're changing: the McBride Research call (Dec 12, 2026)", H2),
+        Paragraph("A real emergency call shows the old flow's weak points:", BODY), Spacer(1, 3),
+        incident_table(), Spacer(1, 4),
+        Paragraph("Root causes: queue 8005 rang whoever was logged in from the daytime help desk, not the on-call tech. "
+                  "The service's retries hung up before 3CX could hand the call to the managers. And because recording "
+                  "was off on the on-call queues, there was nothing to review.", SMALL),
+    ]),
+    Paragraph("Side by side", H2),
+    compare_table(),
+    KeepTogether([
+        Paragraph("Benefits", H2),
+        *bullets([
+            "<b>Faster help for clients.</b> Emergency callers stay on the line and are transferred live to the on-call "
+            "tech. No message-and-callback loop.",
+            "<b>The right person, every time.</b> Routing follows the on-call schedule in the Google Sheet. During a shift "
+            "the system makes sure that tech is logged in and Available.",
+            "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "
+            "<b>@here</b>. Calls never end in someone's voicemail box.",
+            "<b>Automatic tickets.</b> Every call becomes an Accelo ticket, matched to the client from what they said, "
+            "with the callback number, email, problem and a link to the recording.",
+            "<b>Clear billing.</b> The caller must clearly accept the after-hours rate before a transfer. A decline is noted "
+            "on the ticket and in Slack.",
+            "<b>A record of every call.</b> The AI part is recorded and transcribed, and each ticket links to the recording.",
+            "<b>Fully ours.</b> Built on the 3CX AI Edition and Cloudflare account we already have. The main running cost "
+            "is OpenAI usage per AI call minute. Cancel the answering service once it's proven.",
+        ]),
+    ]),
+    KeepTogether([
+        Paragraph("Where it stands and what's next", H2),
+        *bullets([
+            "<b>Done:</b> AI receptionist tested on a test number (normal calls, emergencies, live transfer). "
+            "Automatic Accelo tickets and Slack alerts are working.",
+            "<b>Next:</b> sync the on-call schedule from the Google Sheet and the on-call readiness check. "
+            "Finish the remaining test calls.",
+            "<b>Cutover</b> (after hours): point after-hours calls at the AI receptionist and watch the first night. "
+            "Keep the answering service as a one-click fallback for 30 days, then cancel it.",
+            "<b>Shift hours:</b> on-call tech Fri 5–10 PM and Sat/Sun/holidays 8 AM–10 PM. "
+            "Weeknights 5–10 PM go to the managers queue.",
+        ]),
+    ]),
+]
+
+doc = SimpleDocTemplate(OUT, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
+                        topMargin=0.65 * inch, bottomMargin=0.75 * inch,
+                        title="After-Hours Calls: Old Way vs. New Way", author="Conquest Solutions")
+doc.build(story, onFirstPage=footer, onLaterPages=footer)
+print("wrote", OUT)
