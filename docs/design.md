@@ -144,24 +144,26 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Tech rotation: Page 3006, Walsh 3002, Nguyen 3003, Merry 3007, Loudermilk 3004, Rowlinson 3001 (paired field tech later).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
 
-## On-call readiness check
+## On-call readiness check (and fix)
 
-Requested 2026-12-14. The Worker checks the on-call tech's extension (from the sheet) through the XAPI (`Users`, filtered by Number):
+Requested 2026-12-14. **Only during an on-call shift** (Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM). Outside shifts the Worker
+doesn't look. Every minute during a shift, the Worker reads the on-call tech's extension (from the sheet) through the XAPI:
 
-| Check | XAPI field | Must be |
-|---|---|---|
-| App/phone online | `IsRegistered` | `true` |
-| Status | `CurrentProfileName` | `Available` (not Away, Out of office, Custom 1/2, DND) |
-| Queue login | `QueueStatus` | `LoggedIn` |
-| Ring group | "On-Call" ring group members | exactly the on-call tech |
+| Check | XAPI field | Must be | If not, the Worker |
+|---|---|---|---|
+| Ring group | "On-Call" ring group members | exactly the on-call tech | sets the member |
+| Queue login | `QueueStatus` | `LoggedIn` | logs the tech in to queues |
+| Status | `CurrentProfileName` | `Available` | sets the status to Available |
+| App/phone online | `IsRegistered` | `true` | can't fix: Slack warning (the tech must open the 3CX app) |
 
-- When: 30 minutes before the shift starts, at the start, then every minute during the shift (cheap: one XAPI call).
-- Slack: one warning when a check fails, naming what's wrong and the fix. One "all good" when it clears.
-  No repeats while nothing changes, except a reminder every 30 minutes.
-- Queue login in 3CX is one switch for all queues. A tech logged out of queues for the night is also logged out of the
-  daytime queues, so the warning should say "log in to queues", not name a queue.
-- The ring group doesn't depend on queue login. The queue-login check confirms the tech is on duty, as asked.
-- Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. Both would warn if on call.
-- Open: while the tech isn't ready, should the Worker also point ext 5000 straight at 8006, so callers don't wait through
-  a ring that can't be answered?
-
+- The Worker fixes what it can and posts one Slack note saying what it changed ("Logged Tim in to queues and set him
+  Available for his on-call shift"). If a fix fails, or the tech's app isn't registered, it posts a warning and repeats
+  it every 30 minutes until it's fixed.
+- If the tech changes their own status back during the shift, the Worker sets it back again. The Slack note says so once
+  per shift, not every minute.
+- Queue login in 3CX is one switch for all queues. After hours the daytime queues are closed, so logging the tech in only
+  matters for the on-call path.
+- Before going live: confirm the XAPI calls that set queue login and status (V20 U10). Test them on ext 3000 first, with
+  approval: they change a user's live settings.
+- Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. The Worker would fix both at shift start.
+- Open: at the end of a shift, put the tech's status and queue login back the way they were, or leave them?

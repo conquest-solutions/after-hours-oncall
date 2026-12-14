@@ -22,9 +22,10 @@ is live (every minute). Real after-hours calls still go to the answering service
       Tom Rowlinson 3001, Dylan Merry 3007).
 - [ ] Create ring group "On-Call" (e.g. 8010): the tech as its one member, about 30 s, no answer → queue 8006, never voicemail. Needs approval.
 - [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
-- [ ] On-call readiness check (see design.md, "On-call readiness check"): before and during each shift, confirm the tech is
-      the ring group's member, their 3CX app/phone is registered, their status is **Available**, and they're **logged in**
-      to queues. Slack warning if not. Still to decide: also route straight to 8006 while they're not ready?
+- [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure the tech is the
+      ring group's member, logged in to queues and Available. The Worker fixes these itself and notes it in Slack. It only
+      warns when the app/phone isn't registered. Confirm the XAPI calls on ext 3000 first (needs approval).
+      Open: restore the tech's previous status and queue login at shift end?
 
 ## 4. Decisions still open
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
