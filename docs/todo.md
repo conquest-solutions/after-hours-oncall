@@ -5,7 +5,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 
 ## 1. Housekeeping (Joe)
 - [ ] Move or close test tickets #282132 and #282136 (filed under "After-Hours – Unmatched Caller"). Close the other test tickets from 2026-12-14 too.
-- [ ] Turn the 3CX admin IP restriction back on.
+- [x] Turn the 3CX admin IP restriction back on (done 2026-12-14).
 - [ ] Rotate the 3CX `anservice` API secret and regenerate the Slack webhook (both were pasted in chat). Update the Worker secrets
       `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
 
@@ -22,10 +22,13 @@ is live (every minute). Real after-hours calls still go to the answering service
       Tom Rowlinson 3001, Dylan Merry 3007).
 - [ ] Create ring group "On-Call" (e.g. 8010): the tech as its one member, about 30 s, no answer → queue 8006, never voicemail. Needs approval.
 - [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
-- [ ] Status check: warn in Slack if the on-call tech's 3CX app is logged out or set to DND at the start of a shift.
+- [ ] On-call readiness check (see design.md, "On-call readiness check"): before and during each shift, confirm the tech is
+      the ring group's member, their 3CX app/phone is registered, their status is **Available**, and they're **logged in**
+      to queues. Slack warning if not. Still to decide: also route straight to 8006 while they're not ready?
 
 ## 4. Decisions still open
-- [ ] Confirm shift hours: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM, weeknights 5–10 PM → 8006. Quiet hours 10 PM–8 AM: what happens?
+- [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
+- [ ] Quiet hours 10 PM–8 AM: what happens to an emergency?
 - [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
 - [ ] Paging for an unanswered emergency beyond Slack `@here` (no mobiles today).
 - [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?

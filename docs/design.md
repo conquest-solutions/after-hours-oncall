@@ -143,3 +143,25 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Fill in the missing 2026 rows (Jun 8–Aug 21).
 - [ ] Tech rotation: Page 3006, Walsh 3002, Nguyen 3003, Merry 3007, Loudermilk 3004, Rowlinson 3001 (paired field tech later).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
+
+## On-call readiness check
+
+Requested 2026-12-14. The Worker checks the on-call tech's extension (from the sheet) through the XAPI (`Users`, filtered by Number):
+
+| Check | XAPI field | Must be |
+|---|---|---|
+| App/phone online | `IsRegistered` | `true` |
+| Status | `CurrentProfileName` | `Available` (not Away, Out of office, Custom 1/2, DND) |
+| Queue login | `QueueStatus` | `LoggedIn` |
+| Ring group | "On-Call" ring group members | exactly the on-call tech |
+
+- When: 30 minutes before the shift starts, at the start, then every minute during the shift (cheap: one XAPI call).
+- Slack: one warning when a check fails, naming what's wrong and the fix. One "all good" when it clears.
+  No repeats while nothing changes, except a reminder every 30 minutes.
+- Queue login in 3CX is one switch for all queues. A tech logged out of queues for the night is also logged out of the
+  daytime queues, so the warning should say "log in to queues", not name a queue.
+- The ring group doesn't depend on queue login. The queue-login check confirms the tech is on duty, as asked.
+- Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. Both would warn if on call.
+- Open: while the tech isn't ready, should the Worker also point ext 5000 straight at 8006, so callers don't wait through
+  a ring that can't be answered?
+
