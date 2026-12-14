@@ -9,6 +9,9 @@ export interface Match {
   companyName: string;
   affiliationId: string | null;
   contactName: string | null;
+  /** The matched Accelo contact's own phone and email (from the affiliation). */
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 }
 
 export interface Caller {
@@ -39,6 +42,8 @@ const toMatch = (method: MatchMethod, a: Affiliation): Match => ({
   companyName: a.company.name,
   affiliationId: a.id,
   contactName: `${a.contact.firstname} ${a.contact.surname}`.trim() || null,
+  contactPhone: a.phone || a.mobile || null,
+  contactEmail: a.email || null,
 });
 
 /** Several people share a main line: narrow by email, then name; else company only. */

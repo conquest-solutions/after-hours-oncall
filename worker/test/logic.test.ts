@@ -184,6 +184,22 @@ describe("slack", () => {
     expect(text).toContain("<https://x.accelo.com/?action=view_issue&id=123|#123>");
     expect(text).toContain("&lt;!channel&gt;"); // caller text can't ping the channel
   });
+  it("shows the caller's callback and email, and the Accelo contact's", () => {
+    const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true, callback_number: "7708451715", email: "ssmith@smithfarmsupply.com" });
+    const m = { ...match, contactPhone: "706-631-9305", contactEmail: "ssmith@smithfarmsupply.com" };
+    const cls = classify(d, false);
+    const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match: m, ticketId: null, ticketUrl: null });
+    expect(text).toContain("*Callback:* 7708451715");
+    expect(text).toContain("*Email:* ssmith@smithfarmsupply.com");
+    expect(text).toContain("*Accelo contact:* Pat Smith, 706-631-9305, ssmith@smithfarmsupply.com");
+    const body = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match: m, pbxHost: "pbx" });
+    expect(body).toContain("Callback number: 7708451715");
+    expect(body).toContain("Email: ssmith@smithfarmsupply.com");
+    expect(body).toContain("Accelo contact phone: 706-631-9305");
+    const none = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
+    const b2 = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: none, summary: null, cls: classify(none, false), match, pbxHost: "pbx" });
+    expect(b2).toContain("Email: not given");
+  });
   it("answered emergency doesn't ping", () => {
     const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
     const { text } = emergencyMessage({ cls: classify(d, true), details: d, callerId: null, startedAt: null, match, ticketId: null, ticketUrl: null });

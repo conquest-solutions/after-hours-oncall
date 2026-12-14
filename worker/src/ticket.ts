@@ -53,8 +53,8 @@ export function ticketBody(t: TicketInput): string {
     line("Called from (reference only, not used for matching)", t.callerId),
     line("Name", d?.caller_name),
     line("Company (as given)", d?.company),
-    line("Callback number", d?.callback_number),
-    line("Email", d?.email),
+    d ? `Callback number: ${d.callback_number || "not given"}` : null,
+    d ? `Email: ${d.email || "not given"}` : null,
     line("Best time to call back", d?.best_callback_time),
     ``,
     line("Problem", d?.problem),
@@ -70,6 +70,8 @@ export function ticketBody(t: TicketInput): string {
       : null,
     ``,
     line("Accelo match", `${t.match.method}${t.match.contactName ? ` (${t.match.contactName})` : ""}`),
+    line("Accelo contact phone", t.match.contactPhone),
+    line("Accelo contact email", t.match.contactEmail),
     t.match.method === "placeholder" || t.match.method === "company"
       ? "needs-triage: requester not matched to a contact. Fix the company/contact before working the ticket."
       : null,

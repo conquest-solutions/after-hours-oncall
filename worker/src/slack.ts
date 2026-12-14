@@ -44,6 +44,10 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
         : ""
     }`,
     `*Callback:* ${esc(d?.callback_number || "not given")}`,
+    `*Email:* ${esc(d?.email || "not given")}`,
+    a.match.contactName && a.match.method !== "placeholder"
+      ? `*Accelo contact:* ${[a.match.contactName, a.match.contactPhone, a.match.contactEmail].filter(Boolean).map((x) => esc(String(x))).join(", ")}`
+      : null,
     d?.problem ? `*Problem:* ${esc(d.problem)}` : null,
     a.startedAt ? `*Call time:* ${esc(easternTime(a.startedAt) ?? a.startedAt)}` : null,
     a.ticketId
