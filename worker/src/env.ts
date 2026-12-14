@@ -15,6 +15,7 @@ export interface Env {
   ACCELO_PLACEHOLDER_AFFILIATION_ID: string;
 
   ANTHROPIC_API_KEY: string;
+  SLACK_WEBHOOK_URL: string; // incoming webhook for the on-call channel (secret)
   RUN_TOKEN: string;
 
   LOOKBACK_HOURS: string;

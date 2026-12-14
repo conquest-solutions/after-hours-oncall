@@ -5,6 +5,7 @@ import type { CallDetails } from "../src/extract";
 import { matchCaller } from "../src/match";
 import { humanAnswered, type CallSegment } from "../src/pbx";
 import { dashedTail, last10, samePhone } from "../src/phone";
+import { emergencyMessage } from "../src/slack";
 
 const details = (over: Partial<CallDetails> = {}): CallDetails => ({
   title: "Server down",
@@ -121,5 +122,25 @@ describe("matchCaller", () => {
     const dir = fakeDir([], [{ id: "12", name: "Acme Widgets Inc", phone: "" }]);
     const m = await matchCaller(dir, { callerId: null, callbackNumber: null, email: null, name: null, company: "Acme" }, ph);
     expect(m).toMatchObject({ method: "placeholder", companyId: "999" });
+  });
+});
+
+describe("slack", () => {
+  const match = { method: "phone" as const, companyId: "10", companyName: "Acme", affiliationId: "1", contactName: "Pat Smith" };
+  it("unanswered emergency pings @here and links the ticket", () => {
+    const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true, problem: "Phones down <!channel>" });
+    const { text } = emergencyMessage({
+      cls: classify(d, false), details: d, callerId: "7705550100", startedAt: "2026-12-14T03:00:00Z", match,
+      ticketId: "123", ticketUrl: "https://x.accelo.com/?action=view_issue&id=123",
+    });
+    expect(text.startsWith("<!here>")).toBe(true);
+    expect(text).toContain("<https://x.accelo.com/?action=view_issue&id=123|#123>");
+    expect(text).toContain("&lt;!channel&gt;"); // caller text can't ping the channel
+  });
+  it("answered emergency doesn't ping", () => {
+    const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
+    const { text } = emergencyMessage({ cls: classify(d, true), details: d, callerId: null, startedAt: null, match, ticketId: null, ticketUrl: null });
+    expect(text).not.toContain("<!here>");
+    expect(text).toContain("dry run");
   });
 });

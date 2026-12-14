@@ -4,6 +4,7 @@ import { isDryRun, num, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
 import { matchCaller } from "./match";
 import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
+import { emergencyMessage, isEmergency, postSlack } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 
 export interface SweepResult {
@@ -141,10 +142,35 @@ async function handle(
   };
   const summary = `${cls.outcome} → ${match.companyName || match.companyId} via ${match.method}: ${issue.title}`;
 
+  const alert = (ticketId: string | null) =>
+    emergencyMessage({
+      cls,
+      details,
+      callerId: rec.FromCallerNumber,
+      startedAt: rec.StartTime,
+      match,
+      ticketId,
+      ticketUrl: ticketId ? `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${ticketId}` : null,
+    });
+
   if (dry) {
     console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldCreate: issue }));
+    if (isEmergency(cls)) {
+      console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldPostSlack: alert(null) }));
+    }
     return { recordingId: rec.Id, action: "would_create", detail: summary };
   }
+
   const ticketId = await accelo.createIssue(issue);
-  return { recordingId: rec.Id, action: "created", detail: summary, ticketId };
+  let detail = summary;
+  if (isEmergency(cls)) {
+    // The ticket exists now; a Slack failure must not lead to a second ticket on the next run.
+    try {
+      if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
+      await postSlack(env.SLACK_WEBHOOK_URL, alert(ticketId));
+    } catch (e) {
+      detail += ` (Slack alert failed: ${String(e)})`;
+    }
+  }
+  return { recordingId: rec.Id, action: "created", detail, ticketId };
 }

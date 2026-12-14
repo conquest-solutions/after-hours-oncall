@@ -1,0 +1,50 @@
+import type { Classification } from "./classify";
+import type { CallDetails } from "./extract";
+import type { Match } from "./match";
+
+/** Slack mrkdwn escaping: stops caller-supplied text from becoming <!channel> pings or links. */
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export interface EmergencyAlert {
+  cls: Classification;
+  details: CallDetails | null;
+  callerId: string | null;
+  startedAt: string | null;
+  match: Match;
+  ticketId: string | null; // null in dry run
+  ticketUrl: string | null;
+}
+
+export function isEmergency(cls: Classification): boolean {
+  return cls.outcome === "emergency_answered" || cls.outcome === "emergency_unanswered";
+}
+
+export function emergencyMessage(a: EmergencyAlert): { text: string } {
+  const d = a.details;
+  const head =
+    a.cls.outcome === "emergency_unanswered"
+      ? "<!here> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
+      : ":rotating_light: *After-hours emergency* (answered by on-call)";
+  const who = [d?.caller_name, d?.company ?? (a.match.companyName || null)].filter(Boolean).join(", ");
+  const lines = [
+    head,
+    who ? `*Caller:* ${esc(who)}` : null,
+    `*Callback:* ${esc(d?.callback_number || a.callerId || "unknown")}`,
+    d?.problem ? `*Problem:* ${esc(d.problem)}` : null,
+    a.startedAt ? `*Call time:* ${esc(a.startedAt)}` : null,
+    a.ticketId
+      ? `*Ticket:* ${a.ticketUrl ? `<${a.ticketUrl}|#${a.ticketId}>` : `#${a.ticketId}`}`
+      : "*Ticket:* not created (dry run)",
+    a.match.method === "placeholder" || a.match.method === "company" ? "_Caller not matched to an Accelo contact._" : null,
+  ];
+  return { text: lines.filter(Boolean).join("\n") };
+}
+
+export async function postSlack(webhookUrl: string, body: { text: string }): Promise<void> {
+  const res = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Slack webhook: HTTP ${res.status}`);
+}

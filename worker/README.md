@@ -31,6 +31,10 @@ Cloudflare Worker. Every 2 minutes it turns each call the 3CX AI agent handled i
    Shared main lines are narrowed by email or name; if that fails, the ticket goes to the company with
    a needs-triage note.
 9. Creates the ticket (live mode only) and remembers the recording id for 30 days.
+10. **Emergencies → Slack:** posts to the on-call channel through an incoming webhook (`SLACK_WEBHOOK_URL`):
+    caller, callback number, problem, call time and a link to the ticket. An unanswered emergency pings `@here`;
+    an answered one doesn't. In dry run it only logs the message. A Slack failure is logged and never causes
+    a second ticket. Timing: the alert goes out with the ticket, about 2–5 minutes after the call ends.
 
 ## Setup
 
@@ -64,6 +68,14 @@ npx wrangler secret put ANTHROPIC_API_KEY
 ```bash
 npx wrangler secret put RUN_TOKEN
 ```
+
+```bash
+npx wrangler secret put SLACK_WEBHOOK_URL
+```
+
+The Slack webhook: api.slack.com/apps → Create New App → From scratch → Incoming Webhooks → On →
+Add New Webhook to Workspace → pick the on-call channel. The URL is a secret: anyone with it can post
+to that channel.
 
 For local runs copy `.dev.vars.example` to `.dev.vars` (gitignored). Note: from a home or office IP
 that is in the 3CX whitelist, `wrangler dev` works; from anywhere else the 3CX token is capped and
