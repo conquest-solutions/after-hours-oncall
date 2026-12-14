@@ -99,3 +99,7 @@ Remove the DID from the agent and point 770-299-4626 back to ext 3000.
 - 11:06 call (normal request, "my foot hurts"): the agent judged it junk, used the v5 spam line "Please call back during
   business hours" and hung up after two questions. Fix: prompt v6. Never tell a caller to call back or end early; every
   caller gets the full questions, a read-back and a ticket; sales/wrong numbers still get a message taken.
+- 11:09 call (normal request): full questions asked, but it still asked the "best time" question (the call likely started
+  before v6.2 was saved; the prompt loads at call start), read the word "Summary" aloud, skipped the closing line
+  ("Thanks, John. Have a good evening.") and then asked "Are you still there?". Fix: prompt v7 — one question per item,
+  plain-sentence read-back, an exact ticket closing ("our team will respond during normal business hours"), end after goodbye.
