@@ -188,6 +188,15 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
   // The caller's own words first (the agent's spell-back can mishear a letter: "s smith" → "f smith").
   const email = callerGaveEmail ? (spokenEmail(emailRaw!) ?? emailEcho) : null;
 
+  // "Dark helmet, druidia" to the name question: name, then company. Use the second part as the
+  // company when the company answer has no words in it (callers often say their number there instead).
+  const nameParts = (get("name") ?? "").split(/\s*,\s*/).filter(Boolean);
+  const nameSaid = nameParts.length ? nameParts[0] : null;
+  const companySaid = companyRaw ? clean(companyRaw.replace(/[\d\s]{3,}$/, "")) : "";
+  const company = /[A-Za-z]/.test(companySaid)
+    ? companySaid
+    : nameParts.length > 1 ? clean(nameParts.slice(1).join(", ")) : null;
+
   const emergencyAnswer = get("emergency");
   const emergency = changedToEmergency || (emergencyAnswer ? yesNo(emergencyAnswer) === true : false);
   const rateAnswer = get("rate");
@@ -206,8 +215,8 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
 
   return {
     title: (problem || "After-hours call").slice(0, 80),
-    caller_name: pickName(nameEcho, get("name")),
-    company: companyRaw ? clean(companyRaw.replace(/[\d\s]{3,}$/, "")) || null : null,
+    caller_name: pickName(nameEcho, nameSaid),
+    company: company || null,
     callback_number: digits.length >= 7 ? digits : null,
     email,
     problem: problem || "(not captured, see the recording)",

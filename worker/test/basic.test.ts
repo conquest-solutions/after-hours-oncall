@@ -117,3 +117,22 @@ describe("basic helpers", () => {
     expect(spokenEmail("I'd rather not")).toBeNull();
   });
 });
+
+describe("name and company in one answer", () => {
+  it("splits 'Dark helmet, druidia' when the company answer is only digits", () => {
+    const tx = [
+      "[00:00:01] [Conquest After-Hours (8100)]: Thank you for calling. May I have your name? ",
+      "[00:00:16] [7708451715 (7708451715)]: Dark helmet, druidia, ",
+      "[00:00:19] [Conquest After-Hours (8100)]: Thanks, Dark.  What's your company name? ",
+      "[00:00:24] [7708451715 (7708451715)]: 7 7 0 8 4 5 1 7 1 ",
+      "[00:00:26] [Conquest After-Hours (8100)]: Thanks, Dridia.  What's the best callback number? ",
+      "[00:00:32] [7708451715 (7708451715)]: 5. ",
+      "[00:00:35] [Conquest After-Hours (8100)]: 7 7 0 8 4 5 1 7 1 5.  Is that right? ",
+      "[00:00:42] [7708451715 (7708451715)]: Yes. ",
+    ].join("\n");
+    const d = basicExtract(tx, "8100");
+    expect(d.caller_name).toBe("Dark helmet");
+    expect(d.company).toBe("druidia");
+    expect(d.callback_number).toBe("7708451715");
+  });
+});
