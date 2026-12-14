@@ -71,6 +71,12 @@ async function handle(
   const ended = new Date(rec.EndTime);
   const ageMin = (now.getTime() - ended.getTime()) / 60_000;
   const transcript = rec.Transcription?.trim() || null;
+  // When the AI can't start, 3CX hands the call to the fallback (8007) within a second or two and the
+  // recording has no transcript. That caller is on the old night path, so no ticket from here.
+  const lengthS = rec.StartTime ? (ended.getTime() - new Date(rec.StartTime).getTime()) / 1000 : Infinity;
+  if (!transcript && lengthS < 10) {
+    return { recordingId: rec.Id, action: "skipped", detail: `agent didn't start (${lengthS.toFixed(1)} s, no transcript): fallback` };
+  }
   if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 2)) {
     return { recordingId: rec.Id, action: "waiting", detail: "transcript not ready" };
   }
