@@ -71,7 +71,7 @@ new_flow = steps([
     "It asks if it's an emergency. If it isn't: one short question about the problem, then "
     "“anything else to note?”, and a ticket.",
     "Emergency: the caller must clearly accept the after-hours rate, then the AI <b>transfers the live call</b>.",
-    "It rings <b>only the techs on call</b> (help desk + field, from the Google Sheet) on their 3CX apps, about 30 s.",
+    "It rings <b>only the techs on call</b> (help desk + field, from the Google Sheet) on their 3CX apps for 60 s.",
     "No answer: straight to the managers queue (8006). Never an extension voicemail.",
     "Within about a minute: an <b>Accelo ticket</b> under the matched client, plus a <b>Slack alert</b> for emergencies "
     "(<b>@channel</b> if nobody answered).",

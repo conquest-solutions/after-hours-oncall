@@ -21,7 +21,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] Apps Script installed and `SCHEDULE_TOKEN` set (2026-12-15); the Worker has the 2026 schedule.
 - [ ] Add the 2027 tab to the sheet before Dec 27 (New Year's Day onward has no schedule yet).
 - [x] Parse the year tabs: 47 rows of 2026 read with no warnings; Friday 5–10 PM and holidays handled (`worker/src/schedule.ts`).
-- [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 30 s, no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
+- [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 60 s (raised from 30 s on 2026-12-15), no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
       Also set ext 5000 to forward every call straight to the ring group/8006, so 5000's own voicemail never answers.

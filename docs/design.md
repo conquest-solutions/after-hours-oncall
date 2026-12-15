@@ -10,7 +10,7 @@ Replaces the outside answering service (770-578-5011).
 |---|---|---|
 | AI agent **"Conquest After-Hours"** (Personal Assistant, Assistant For = ext 5000) | 3CX | Answers after-hours calls, collects details, gets the emergency-rate yes, transfers emergencies |
 | Ext **5000** "Answering Service" (rename "On-Call Technician" at cutover) | 3CX | Hand-off point. Forwards to ring group "On-Call" (weekend/holiday shift) or 8006 (weeknight), set by the Worker |
-| Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | Two members, set by the Worker: the on-call help desk tech and the on-call field tech (decided 2026-12-15), both ringing at once on their 3CX apps. ~30 s, no answer → 8006. Never a member's voicemail |
+| Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | Two members, set by the Worker: the on-call help desk tech and the on-call field tech (decided 2026-12-15), both ringing at once on their 3CX apps. 60 s, no answer → 8006. Never a member's voicemail |
 | Queue **8006** On-Call Management | 3CX | **As configured today**: Hunt Matt Teli 1200 → Ben Johnson 2000 → Matt Retter 2002 → Rose Retter 1000, 25 s each, max wait 85 s, then Matt Teli's mobile |
 | **Google Sheet** "On-call schedule" (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group is the field techs (Peter 1007, Jeremiah 1004, Lou 1005, Julian 1010, Brandon 1012; "Open" = none). Both the help desk tech and the field tech on call are rung |
 | **Cloudflare Worker** `after-hours` | Cloudflare | Cron: on-call sync and status check, ticket sweep, paging for unanswered emergencies |
@@ -44,7 +44,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
                      │ ▶ TICKET Urgent + Slack @channel; reminder in Slack at 8 AM (see "Overnight emergencies")
                      ▼
               ext 5000 forwarding (set by the Worker):
-                weekend/holiday shift → ring group: on-call tech's 3CX app (~30 s) → no answer/busy/declined → 8006
+                weekend/holiday shift → ring group 8010: help desk + field tech's 3CX apps (60 s, Ring All) → no answer/busy/declined → 8006
                 weeknight             → 8006
                      ▼
               8006 managers (as configured) → Matt Teli's mobile
