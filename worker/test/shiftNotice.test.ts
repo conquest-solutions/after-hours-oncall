@@ -17,11 +17,15 @@ describe("shiftStartMessage", () => {
     expect(t).toContain("*Field:* Jeremiah (1004)");
     expect(t).toContain("Tom R (3001), Jeremiah S (1004)");
     expect(t).not.toContain(":warning:");
+    expect(t).toContain("Ring group 8010: already correct");
   });
-  it("flags a mismatch", () => {
-    const t = shiftStartMessage(fri, rg([["3000", "Joe Morrison"]]));
-    expect(t).toContain("missing 3001, 1004");
-    expect(t).toContain("not on shift: 3000");
+  it("shows the look-only plan: ring group, Available, and what to put back", () => {
+    const t = shiftStartMessage(fri, rg([["3000", "Joe Morrison"]]), undefined, { "3001": "Away", "1004": "Available" });
+    expect(t).toContain("look-only, nothing changed in 3CX");
+    expect(t).toContain("Set ring group 8010 to Tom (3001), Jeremiah (1004)");
+    expect(t).toContain("Set to Available: Tom (3001), now Away");
+    expect(t).toContain("Already Available: Jeremiah (1004)");
+    expect(t).toContain("At 10 PM: put back Tom (3001) → Away");
   });
   it("handles no field tech and an unreadable ring group", () => {
     const t = shiftStartMessage({ ...fri, start: 480, fieldExt: null, fieldTech: null }, null, "3CX 403");
@@ -46,6 +50,7 @@ describe("shiftStartNotice", () => {
     const posts: string[] = [];
     vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       if (url.includes("/connect/token")) return Response.json({ access_token: "t" });
+      if (url.includes("Users")) return Response.json({ value: [{ Number: "3001", CurrentProfileName: "Away" }, { Number: "1004", CurrentProfileName: "Available" }] });
       if (url.includes("RingGroups")) return Response.json({ value: [rg([["3001", "Tom R"], ["1004", "Jeremiah S"]])] });
       posts.push(String(init?.body));
       return new Response("ok");
@@ -55,5 +60,6 @@ describe("shiftStartNotice", () => {
     expect(await shiftStartNotice(env, at)).toContain("On-call shift started");
     expect(await shiftStartNotice(env, new Date(at.getTime() + 60_000))).toBeNull();
     expect(posts.length).toBe(1);
+    expect(JSON.parse(m.get("shift-status:2026-12-18")!)).toEqual({ end: 1320, status: { "3001": "Away", "1004": "Available" } });
   });
 });

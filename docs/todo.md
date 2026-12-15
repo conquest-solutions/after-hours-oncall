@@ -29,7 +29,8 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure both on-call techs
       are 8010's members and Available (no queue login check). The Worker fixes these itself and notes it in Slack. It only
       warns when the app/phone isn't registered. Confirm the status XAPI call on ext 3000 first (needs approval).
-      Open: restore the tech's previous status at shift end?
+      Decided: restore each tech's previous status at shift end (saved at shift start). No registration warning (iPhone-only techs don't always show registered).
+      Now: look-only. The shift-start Slack note lists what the sync would change; nothing in 3CX changes until approved.
 
 ## 4. Decisions still open
 - [x] Health monitor: checks every 5 min (keys, ring group, sheet, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails; Apps Script email watchdog.

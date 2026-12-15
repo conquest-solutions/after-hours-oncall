@@ -72,6 +72,15 @@ export class Pbx {
     return body.value[0] ?? null;
   }
 
+  /** Current status (forwarding profile) of each extension, e.g. "Available", "Away". Read-only. */
+  async statuses(numbers: string[]): Promise<Record<string, string>> {
+    if (!numbers.length) return {};
+    const f = numbers.map((n) => `Number eq '${n}'`).join(" or ");
+    const q = new URLSearchParams({ $filter: f, $select: "Number,CurrentProfileName" });
+    const body = await this.get<{ value: { Number: string; CurrentProfileName: string }[] }>(`Users?${q}`);
+    return Object.fromEntries(body.value.map((u) => [u.Number, u.CurrentProfileName]));
+  }
+
   /** A ring group's settings and members (health check for 8010). */
   async ringGroup(number: string): Promise<RingGroupInfo | null> {
     const q = `$filter=Number eq '${number}'&$select=Number,Name,RingStrategy,RingTime,ForwardNoAnswer&$expand=Members($select=Number,Name)`;

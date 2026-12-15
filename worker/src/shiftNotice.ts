@@ -12,8 +12,18 @@ const fmt = (min: number) => {
 const cap = (s: string) => s.trim().replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The Slack text for a shift that just started. `rg` is ring group 8010 as 3CX has it now (null if unreadable). */
-export function shiftStartMessage(s: Shift, rg: RingGroupInfo | null, rgError?: string): string {
+export function shiftStartMessage(
+  s: Shift,
+  rg: RingGroupInfo | null,
+  rgError?: string,
+  status: Record<string, string> = {},
+): string {
   const want = shiftMembers(s);
+  const who = (ext: string) => {
+    if (ext === s.ext && s.tech) return `${cap(s.tech)} (${ext})`;
+    if (ext === s.fieldExt && s.fieldTech) return `${cap(s.fieldTech)} (${ext})`;
+    return ext;
+  };
   const lines = [
     `:phone: *On-call shift started* (${fmt(s.start)}–${fmt(s.end)} ET, ${s.label.trim()})`,
     `*Help desk:* ${s.tech ? `${cap(s.tech)} (${s.ext})` : "_nobody on the sheet_"}`,
@@ -21,22 +31,34 @@ export function shiftStartMessage(s: Shift, rg: RingGroupInfo | null, rgError?: 
   ];
   if (!rg) {
     lines.push(`*Ring group ${RING_GROUP}:* couldn't read it from 3CX${rgError ? ` (${rgError})` : ""}.`);
+  } else {
+    const names = rg.Members.map((m) => `${m.Name ?? "ext"} (${m.Number})`).join(", ") || "_nobody_";
+    lines.push(`*Ring group ${RING_GROUP} now rings:* ${names}`);
+  }
+  if (!want.length) {
+    lines.push(":warning: The sheet has nobody for this shift: calls go straight to the managers queue (8006).");
     return lines.join("\n");
   }
-  const has = rg.Members.map((m) => m.Number);
-  const names = rg.Members.map((m) => `${m.Name ?? "ext"} (${m.Number})`).join(", ") || "_nobody_";
-  lines.push(`*Ring group ${RING_GROUP} now rings:* ${names}`);
-  const missing = want.filter((x) => !has.includes(x));
-  const extra = has.filter((x) => !want.includes(x));
-  if (missing.length || extra.length) {
-    lines.push(
-      `:warning: Ring group doesn't match the schedule` +
-        (missing.length ? `; missing ${missing.join(", ")}` : "") +
-        (extra.length ? `; not on shift: ${extra.join(", ")}` : "") +
-        ".",
-    );
+
+  // What the on-call sync would do. Look-only for now: it changes nothing in 3CX.
+  const plan: string[] = [];
+  if (rg) {
+    const has = rg.Members.map((m) => m.Number);
+    const same = want.length === has.length && want.every((x) => has.includes(x));
+    plan.push(same ? `Ring group ${RING_GROUP}: already correct` : `Set ring group ${RING_GROUP} to ${want.map(who).join(", ")}`);
   }
-  if (!want.length) lines.push(":warning: The sheet has nobody for this shift: calls go straight to the managers queue (8006).");
+  const toSet = want.filter((x) => status[x] && status[x] !== "Available");
+  const ok = want.filter((x) => status[x] === "Available");
+  const unknown = want.filter((x) => !status[x]);
+  if (toSet.length) plan.push(`Set to Available: ${toSet.map((x) => `${who(x)}, now ${status[x]}`).join("; ")}`);
+  if (ok.length) plan.push(`Already Available: ${ok.map(who).join(", ")}`);
+  if (unknown.length) plan.push(`Couldn't read status: ${unknown.map(who).join(", ")}`);
+  plan.push(
+    toSet.length
+      ? `At ${fmt(s.end)}: put back ${toSet.map((x) => `${who(x)} → ${status[x]}`).join("; ")}`
+      : `At ${fmt(s.end)}: nothing to put back`,
+  );
+  lines.push(`*On-call sync (look-only, nothing changed in 3CX):*\n${plan.map((p) => `• ${p}`).join("\n")}`);
   return lines.join("\n");
 }
 
@@ -69,7 +91,10 @@ export async function shiftStartNotice(env: Env, now = new Date()): Promise<stri
   } catch (e) {
     err = String(e);
   }
-  const text = shiftStartMessage(s, rg, err);
+  const status = await readStatuses(env, shiftMembers(s));
+  // Status before the shift, so the sync can put it back at shift end once it's switched on.
+  await env.STATE.put(`shift-status:${s.date}`, JSON.stringify({ end: s.end, status }), { expirationTtl: 3 * 86400 });
+  const text = shiftStartMessage(s, rg, err, status);
   try {
     await postSlack(env.SLACK_WEBHOOK_URL, { text });
   } catch (e) {
@@ -94,7 +119,15 @@ export async function shiftStartTest(env: Env, now = new Date()): Promise<string
   }
   const text =
     `:test_tube: *TEST: sample message only. No shift has started.* This is what will post when the ${s.date} shift starts.\n\n` +
-    shiftStartMessage(s, rg, err);
+    shiftStartMessage(s, rg, err, await readStatuses(env, shiftMembers(s)));
   await postSlack(env.SLACK_WEBHOOK_URL, { text });
   return text;
+}
+
+async function readStatuses(env: Env, numbers: string[]): Promise<Record<string, string>> {
+  try {
+    return await new Pbx(env).statuses(numbers);
+  } catch {
+    return {};
+  }
 }
