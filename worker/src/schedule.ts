@@ -11,6 +11,8 @@
 export const FIELD_EXT: Record<string, string | null> = {
   peter: "1007",
   open: null,
+  armondo: "1002", // Armando Lopez; spelled "Armondo" on the sheet, starts 2027
+  armando: "1002",
   jeremiah: "1004",
   lou: "1005",
   julian: "1010",

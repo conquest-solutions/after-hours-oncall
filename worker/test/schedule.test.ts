@@ -80,3 +80,12 @@ describe("parseTab", () => {
     expect(uncoveredWeekends(all, 2026)).not.toContain("2026-01-03");
   });
 });
+
+describe("2027 field tech column", () => {
+  it("maps Armondo (column C) to 1002", () => {
+    const hdr = ["2027 On-Call ", "Peter", "Armondo", "Jeremiah", "Lou", "Julian", "Brandon", "", "Joe W", "Tim", "Charles", "Patrick", "Tom ", "Dylan"];
+    const p = parseTab("2027", [hdr, [], ["Jan 2-3", "", "x", "", "", "", "", "", "", "x"]]);
+    expect(p.warnings).toEqual([]);
+    expect(p.entries[0]).toMatchObject({ fieldTech: "Armondo", fieldExt: "1002", ext: "3003" });
+  });
+});
