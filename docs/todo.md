@@ -26,10 +26,10 @@ is live (every minute). Real after-hours calls still go to the answering service
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
       Also set ext 5000 to forward every call straight to the ring group/8006, so 5000's own voicemail never answers.
 - [ ] The Worker points ext 5000 at the ring group (weekend/holiday shift) or 8006 (weeknights), and posts a Slack warning when a shift has no row.
-- [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure the tech is the
-      ring group's member, logged in to queues and Available. The Worker fixes these itself and notes it in Slack. It only
-      warns when the app/phone isn't registered. Confirm the XAPI calls on ext 3000 first (needs approval).
-      Open: restore the tech's previous status and queue login at shift end?
+- [ ] On-call readiness check and fix (see design.md): during shifts only, every minute, make sure both on-call techs
+      are 8010's members and Available (no queue login check). The Worker fixes these itself and notes it in Slack. It only
+      warns when the app/phone isn't registered. Confirm the status XAPI call on ext 3000 first (needs approval).
+      Open: restore the tech's previous status at shift end?
 
 ## 4. Decisions still open
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.

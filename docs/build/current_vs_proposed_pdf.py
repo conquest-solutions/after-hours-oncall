@@ -89,7 +89,7 @@ compare_rows = [
     ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
     ["Visibility", "None until someone reports it", "Slack post for every after-hours call; @channel if an emergency goes unanswered"],
     ["Overnight", "Service doesn't call anyone after 10 PM", "No one woken; urgent ticket, Slack, morning callback"],
-    ["On-call readiness", "Not checked", "During shifts the Worker logs the tech in and sets them Available"],
+    ["On-call readiness", "Not checked", "During shifts the Worker keeps both on-call techs Available"],
     ["Ongoing cost", "<b>$195/month</b> ($2,340/year) answering-service fee", "No monthly fee: OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],
 ]
 
@@ -171,7 +171,7 @@ story = [
             "<b>Faster help for clients.</b> Emergency callers stay on the line and are transferred live to the on-call "
             "techs. No message-and-callback loop.",
             "<b>The right person, every time.</b> Routing follows the on-call schedule in the Google Sheet. During a shift "
-            "the system makes sure that tech is logged in and Available.",
+            "the system keeps both on-call techs set to Available.",
             "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "
             "<b>@channel</b>. Calls never end in someone's voicemail box.",
             "<b>Automatic tickets.</b> Every call becomes an Accelo ticket, matched to the client from what they said, "

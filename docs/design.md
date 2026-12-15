@@ -150,23 +150,20 @@ doesn't look. Every minute during a shift, the Worker reads both on-call techs' 
 
 | Check | XAPI field | Must be | If not, the Worker |
 |---|---|---|---|
-| Ring group | "On-Call" ring group members | exactly the on-call tech | sets the member |
-| Queue login | `QueueStatus` | `LoggedIn` | logs the tech in to queues |
+| Ring group | 8010 "On-Call" members | exactly the two on-call techs (help desk + field) | sets the members |
 | Status | `CurrentProfileName` | `Available` | sets the status to Available |
 | App/phone online | `IsRegistered` | `true` | can't fix: Slack warning (the tech must open the 3CX app) |
 
-- The Worker fixes what it can and posts one Slack note saying what it changed ("Logged Tim in to queues and set him
-  Available for his on-call shift"). If a fix fails, or the tech's app isn't registered, it posts a warning and repeats
-  it every 30 minutes until it's fixed.
-- If the tech changes their own status back during the shift, the Worker sets it back again. The Slack note says so once
-  per shift, not every minute.
-- Techs log in and out of individual queues. Correction 2026-12-14: the earlier note that queue login is one switch for all
-  queues was wrong. It came from the single `QueueStatus` field the XAPI shows per user. Which queue the check should look at
-  (and how to read per-queue login through the XAPI) is still to confirm.
-- Before going live: confirm the XAPI calls that set queue login and status (V20 U10). Test them on ext 3000 first, with
-  approval: they change a user's live settings.
-- Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. The Worker would fix both at shift start.
-- Open: at the end of a shift, put the tech's status and queue login back the way they were, or leave them?
+- **No queue login check** (decided 2026-12-15). The ring group rings its members whether or not they're logged in to any
+  queue, so queue login doesn't affect on-call calls.
+- **Available for the whole shift:** the Worker checks every minute. If a tech switches to Away, DND, Out of office or a
+  custom status during the shift, the Worker sets them back to Available. Slack gets one note per tech per shift
+  ("Set Tim to Available for his on-call shift"), not one every minute.
+- If a fix fails, or a tech's app isn't registered, Slack gets a warning, repeated every 30 minutes until it's fixed.
+- Before going live: confirm the XAPI call that sets a user's status (V20 U10). Test it on ext 3000 first, with approval:
+  it changes a user's live settings.
+- Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2". The Worker would set both to Available at shift start.
+- Open: at the end of a shift, put the tech's status back the way it was, or leave it?
 
 ## Overnight emergencies (10 PM–8 AM ET)
 
