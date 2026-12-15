@@ -3,6 +3,7 @@ import { sweep } from "./sweep";
 import { postSlack } from "./slack";
 import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
+import { shiftStartNotice } from "./shiftNotice";
 import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
@@ -28,6 +29,7 @@ export default {
       return;
     }
     ctx.waitUntil(sweep(env).then(() => undefined));
+    ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));
     // Health checks every 5 minutes.
     if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
       ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));

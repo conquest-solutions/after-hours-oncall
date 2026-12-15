@@ -40,7 +40,7 @@ export interface RingGroupInfo {
   RingStrategy: string;
   RingTime: number;
   ForwardNoAnswer: { To: string; Number: string } | null;
-  Members: { Number: string }[];
+  Members: { Number: string; Name?: string }[];
 }
 
 export class Pbx {
@@ -74,7 +74,7 @@ export class Pbx {
 
   /** A ring group's settings and members (health check for 8010). */
   async ringGroup(number: string): Promise<RingGroupInfo | null> {
-    const q = `$filter=Number eq '${number}'&$select=Number,Name,RingStrategy,RingTime,ForwardNoAnswer&$expand=Members($select=Number)`;
+    const q = `$filter=Number eq '${number}'&$select=Number,Name,RingStrategy,RingTime,ForwardNoAnswer&$expand=Members($select=Number,Name)`;
     const body = await this.get<{ value: RingGroupInfo[] }>(`RingGroups?${q.replace(/ /g, "%20")}`);
     return body.value[0] ?? null;
   }

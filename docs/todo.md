@@ -32,6 +32,8 @@ is live (every minute). Real after-hours calls still go to the answering service
       Open: restore the tech's previous status at shift end?
 
 ## 4. Decisions still open
+- [x] Health monitor: checks every 5 min (keys, ring group, sheet, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails; Apps Script email watchdog.
+- [x] Slack note at each shift start: who's on call and who ring group 8010 actually rings (flags a mismatch until the sync is built).
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
 - [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
       Slack @channel, 8 AM reminder. See design.md "Overnight emergencies".
