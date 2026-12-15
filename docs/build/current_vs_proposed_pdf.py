@@ -87,7 +87,7 @@ compare_rows = [
     ["Ticket", "No automatic ticket", "Automatic, about 1 minute after the call"],
     ["Client match", "Manual", "From what the caller says: number, email, name, company"],
     ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
-    ["Visibility", "None until someone reports it", "Slack alert for every emergency"],
+    ["Visibility", "None until someone reports it", "Slack post for every after-hours call; @channel if an emergency goes unanswered"],
     ["Overnight", "Service doesn't call anyone after 10 PM", "No one woken; urgent ticket, Slack, morning callback"],
     ["On-call readiness", "Not checked", "During shifts the Worker logs the tech in and sets them Available"],
     ["Ongoing cost", "<b>$195/month</b> ($2,340/year) answering-service fee", "No monthly fee: OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],

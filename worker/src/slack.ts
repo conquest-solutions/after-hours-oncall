@@ -34,7 +34,11 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
         ? ":information_source: *Caller asked for an emergency but DECLINED the after-hours rate* (no transfer; normal ticket)."
       : a.cls.outcome === "rate_unconfirmed"
         ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
-        : ":rotating_light: *After-hours emergency* (answered by on-call)";
+        : a.cls.outcome === "emergency_answered"
+          ? ":rotating_light: *After-hours emergency* (answered by on-call)"
+          : !d
+            ? ":warning: *After-hours call with no transcript.* Listen to the recording: it may or may not be an emergency."
+            : ":telephone_receiver: *After-hours call* (not an emergency). Ticket for the help desk.";
   const lines = [
     head,
     `*Caller:* ${esc(d?.caller_name || "not given")}`,

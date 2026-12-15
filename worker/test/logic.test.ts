@@ -200,6 +200,13 @@ describe("slack", () => {
     const b2 = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: none, summary: null, cls: classify(none, false), match, pbxHost: "pbx" });
     expect(b2).toContain("Email: not given");
   });
+  it("non-emergency calls post too, without a ping", () => {
+    const d = details();
+    const { text } = emergencyMessage({ cls: classify(d, false), details: d, callerId: null, startedAt: null, match, ticketId: "9", ticketUrl: null });
+    expect(text).toContain("After-hours call* (not an emergency)");
+    expect(text).not.toContain("<!channel>");
+    expect(text).toContain("*Ticket:* #9");
+  });
   it("answered emergency doesn't ping", () => {
     const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
     const { text } = emergencyMessage({ cls: classify(d, true), details: d, callerId: null, startedAt: null, match, ticketId: null, ticketUrl: null });

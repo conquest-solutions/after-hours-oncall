@@ -5,7 +5,7 @@ import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { matchCaller } from "./match";
 import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
-import { emergencyMessage, isEmergency, postSlack } from "./slack";
+import { emergencyMessage, postSlack } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 
 export interface SweepResult {
@@ -165,27 +165,24 @@ async function handle(
 
   if (dry) {
     console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldCreate: issue }));
-    if (isEmergency(cls)) {
-      console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldPostSlack: alert(null) }));
-    }
+    console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldPostSlack: alert(null) }));
     return {
       recordingId: rec.Id,
       action: "would_create",
       detail: summary,
-      preview: { issue, slack: isEmergency(cls) ? alert(null) : null },
+      preview: { issue, slack: alert(null) },
     };
   }
 
   const ticketId = await accelo.createIssue(issue);
   let detail = summary;
-  if (isEmergency(cls)) {
-    // The ticket exists now; a Slack failure must not lead to a second ticket on the next run.
-    try {
-      if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
-      await postSlack(env.SLACK_WEBHOOK_URL, alert(ticketId));
-    } catch (e) {
-      detail += ` (Slack alert failed: ${String(e)})`;
-    }
+  // Every after-hours agent call that makes a ticket goes to Slack (only an unanswered emergency pings @channel).
+  // The ticket exists now; a Slack failure must not lead to a second ticket on the next run.
+  try {
+    if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
+    await postSlack(env.SLACK_WEBHOOK_URL, alert(ticketId));
+  } catch (e) {
+    detail += ` (Slack alert failed: ${String(e)})`;
   }
   return { recordingId: rec.Id, action: "created", detail, ticketId };
 }
