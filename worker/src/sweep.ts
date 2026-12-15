@@ -4,7 +4,7 @@ import { isDryRun, isOverflow, num, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { matchCaller } from "./match";
-import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
+import { humanAnswered, outsideLegs, Pbx, type AgentRecording } from "./pbx";
 import { emergencyMessage, postSlack } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, type SweepHealth } from "./health";
@@ -109,6 +109,7 @@ async function handle(
   const started = new Date(rec.StartTime ?? rec.EndTime);
   const windowEnd = new Date(started.getTime() + num(env.ANSWER_WINDOW_MIN, 45) * 60_000);
   const segments = rec.FromCallerNumber ? await pbx.segmentsFrom(rec.FromCallerNumber, started, windowEnd) : [];
+  const sentOutside = outsideLegs(segments);
   const overflow = isOverflow(env, rec.ToDn);
   const agentExt = overflow ? env.OVERFLOW_AGENT_EXT!.trim() : env.AI_AGENT_EXT;
   const answered = humanAnswered(
@@ -173,6 +174,7 @@ async function handle(
     match,
     pbxHost: env.PBX_HOST,
     overflow,
+    sentOutside,
   };
   const issue = {
     title: ticketTitle(input),
@@ -192,6 +194,7 @@ async function handle(
       startedAt: rec.StartTime,
       match,
       overflow,
+      sentOutside,
       ticketId,
       ticketUrl: ticketId ? `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${ticketId}` : null,
     });

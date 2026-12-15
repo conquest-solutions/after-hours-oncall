@@ -52,6 +52,14 @@ export interface TicketInput {
   pbxHost: string;
   /** Taken by the business-hours overflow agent (help desk on break), not the after-hours agent. */
   overflow?: boolean;
+  /** Outside numbers the call was sent to (e.g. Matt Teli's cell): answered or voicemail can't be told apart. */
+  sentOutside?: string[];
+}
+
+/** One line on where the call went outside 3CX, for the ticket and Slack. */
+export function outsideNote(sentOutside: string[] | undefined): string | null {
+  if (!sentOutside?.length) return null;
+  return `${sentOutside.join(", ")}. Can't tell whether a person answered or it went to voicemail: check with them.`;
 }
 
 export function ticketTitle(t: TicketInput): string {
@@ -69,6 +77,7 @@ export function ticketBody(t: TicketInput): string {
     ``,
     line("Outcome", label(t)),
     line("Emergency", d ? (t.overflow && OVERFLOW_NOTE[t.cls.outcome]) || EMERGENCY_NOTE[t.cls.outcome] : null),
+    line("Sent to an outside number", outsideNote(t.sentOutside)),
     line("Call time", easternTime(t.startedAt)),
     line("Called from (reference only, not used for matching)", t.callerId),
     line("Name", d?.caller_name),

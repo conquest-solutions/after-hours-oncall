@@ -135,8 +135,9 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
       no rate). The Worker sweeps both agents when `OVERFLOW_AGENT_EXT` is set and labels these tickets and Slack posts
       "help desk overflow". The 3CX changes still need approval.
 - [x] **Overnight (10 PM–8 AM ET), decided 2026-12-14:** nobody is woken up, any night. See "Overnight emergencies".
-- [ ] 8006's final step is Matt Teli's mobile (as configured). If it isn't answered, the caller ends up in his cell voicemail,
-      not back with the AI. Decide whether to keep that.
+- [x] 8006's final step is Matt Teli's mobile (as configured), kept (decided 2026-12-15). 3CX can't tell him answering from
+      his cell voicemail, so the Worker never counts an outside leg as answered: an emergency that ends there is "no one
+      answered" (Urgent, Slack @channel), and the ticket and Slack post say it was sent to Matt Teli's cell (678-770-6393).
 - [ ] Test: does "Interrupt Boss" follow ext 5000's forwarding? If not: a Receptionist agent with a Route-by-Topic rule → ext 5000.
 - [ ] Test: does the AI recognize a call that was sent back to it (the "no one answered" path)?
 - [ ] Add Cloudflare IPv6 ranges to the admin whitelist; then confirm a Worker gets a System Owner token.

@@ -3,7 +3,7 @@ import type { AcceloDirectory, Affiliation, Company } from "../src/accelo";
 import { classify } from "../src/classify";
 import type { CallDetails } from "../src/extract";
 import { matchCaller } from "../src/match";
-import { humanAnswered, talkSeconds, type CallSegment } from "../src/pbx";
+import { humanAnswered, outsideLegs, talkSeconds, type CallSegment } from "../src/pbx";
 import { dashedTail, last10, samePhone } from "../src/phone";
 import { emergencyMessage } from "../src/slack";
 import { ticketBody } from "../src/ticket";
@@ -75,9 +75,9 @@ describe("humanAnswered", () => {
     const vm = { ...seg("3000", true), DestinationDisplayName: "Voicemail Box (3000)" };
     expect(humanAnswered([seg("8100", true), seg("3000", false), vm], "8100", [])).toBe(false);
   });
-  it("counts a tech or a forwarded mobile that talked", () => {
+  it("counts a tech on a 3CX extension, but never an outside mobile (could be its voicemail)", () => {
     const mobile = { ...seg("10002", true, "6785550100"), TalkingDuration: "PT1M5.2S" };
-    expect(humanAnswered([seg("8100", true), mobile], "8100", ["8002"])).toBe(true);
+    expect(humanAnswered([seg("8100", true), mobile], "8100", ["8002"])).toBe(false);
     expect(humanAnswered([seg("8100", true), seg("3006", true)], "8100", ["8002"])).toBe(true);
   });
   it("a short answered mobile leg (its voicemail) is not an answer", () => {
@@ -240,5 +240,30 @@ describe("business-hours overflow agent", () => {
     const msg = emergencyMessage({ cls: classify(plain, false, "business"), details: plain, callerId: null, startedAt: null, match, overflow: true, ticketId: null, ticketUrl: null });
     expect(msg.text).toContain("*Help desk overflow call*");
     expect(msg.text.startsWith("<!channel>")).toBe(false);
+  });
+});
+
+describe("calls that end on an outside number (Matt Teli's cell)", () => {
+  const seg = (dn: string, answered: boolean, callerId: string | null = null, talk = "PT0S"): CallSegment => ({
+    StartTime: "2026-12-14T03:00:00Z", Answered: answered, SourceDn: "8006", SourceCallerId: null,
+    DestinationDn: dn, DestinationCallerId: callerId, DestinationDisplayName: null, Reason: null, TalkingDuration: talk,
+  });
+  const teli = seg("10002", true, "+16787706393", "PT1M30S");
+  it("never counts as answered, even after a long talk (it may be his voicemail)", () => {
+    expect(humanAnswered([seg("8100", true), seg("1200", false), teli], "8100", [])).toBe(false);
+    expect(humanAnswered([seg("8100", true), seg("1200", true), teli], "8100", [])).toBe(true); // a manager on 3CX did answer
+  });
+  it("is named in the ticket and in Slack, with the @channel", () => {
+    const sent = outsideLegs([seg("8100", true), teli, seg("10003", true, "911")]);
+    expect(sent).toEqual(["Matt Teli's cell (678-770-6393)"]);
+    expect(outsideLegs([seg("10002", false, "7705550100")])).toEqual(["770-555-0100"]);
+    const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true });
+    const cls = classify(d, false);
+    const match = { method: "placeholder" as const, companyId: "999", companyName: "X", affiliationId: "9990", contactName: null };
+    const body = ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", sentOutside: sent });
+    expect(body).toContain("Sent to an outside number: Matt Teli's cell (678-770-6393). Can't tell whether a person answered or it went to voicemail");
+    const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, sentOutside: sent, ticketId: null, ticketUrl: null });
+    expect(text.startsWith("<!channel>")).toBe(true);
+    expect(text).toContain(":iphone: *Sent to Matt Teli's cell (678-770-6393).");
   });
 });

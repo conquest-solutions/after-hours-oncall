@@ -47,7 +47,7 @@ is live (every minute). Real after-hours calls still go to the answering service
       outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.
 - [ ] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
-- [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
+- [x] What ends queue 8006: kept as Matt Teli's cell (678-770-6393). The Worker treats it as unanswered (@channel) and notes "Sent to Matt Teli's cell" (2026-12-15).
 - [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only
       (today that route forwards to 770-578-5011). Queue timeout unchanged. Prompt: `docs/ai-agent/instructions-business.md`.
       Worker support is deployed and idle until `OVERFLOW_AGENT_EXT` is set in `wrangler.jsonc`.

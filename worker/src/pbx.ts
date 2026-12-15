@@ -179,9 +179,9 @@ export class Pbx {
 }
 
 /**
- * Did a person pick up after the AI handed off? Any answered segment to
- * something other than the AI agent and the IVRs counts (an extension, a
- * queue agent, or the on-call tech's mobile via ext 5000's forwarding).
+ * Did a person pick up after the AI handed off? Only an answered segment on one of our own 3CX extensions or
+ * queue agents counts. A leg to an outside number never counts: 3CX can't tell a person from that phone's voicemail
+ * (decided 2026-12-15, e.g. 8006 ending on Matt Teli's cell). Those legs are listed by `outsideLegs` instead.
  */
 export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): boolean {
   const skip = new Set([aiExt, ...ignoreDns]);
@@ -192,12 +192,28 @@ export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns:
       !isEmergencyNumber(s.DestinationCallerId) &&
       !isEmergencyNumber(s.DestinationDn) &&
       !isVoicemail(s) &&
-      !(isExternal(s) && talkSeconds(s.TalkingDuration) < MIN_EXTERNAL_TALK_S),
+      !isExternal(s),
   );
 }
 
-/** An answered leg to a mobile shorter than this is most likely its voicemail picking up. */
-export const MIN_EXTERNAL_TALK_S = 20;
+/** Outside numbers we know by name (last 10 digits). */
+export const OUTSIDE_NAMES: Record<string, string> = {
+  "6787706393": "Matt Teli's cell", // where managers queue 8006 ends when nobody answers
+};
+
+/** The outside numbers the call was sent to after the hand-off, e.g. ["Matt Teli's cell (678-770-6393)"]. */
+export function outsideLegs(segments: CallSegment[]): string[] {
+  const out: string[] = [];
+  for (const s of segments) {
+    if (!isExternal(s) || isEmergencyNumber(s.DestinationCallerId) || isEmergencyNumber(s.DestinationDn)) continue;
+    const digits = (s.DestinationCallerId || s.DestinationDn || "").replace(/\D/g, "").slice(-10);
+    if (digits.length < 7) continue;
+    const dashed = digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
+    const label = OUTSIDE_NAMES[digits] ? `${OUTSIDE_NAMES[digits]} (${dashed})` : dashed;
+    if (!out.includes(label)) out.push(label);
+  }
+  return out;
+}
 
 /** Extensions, queues and IVRs are 3–4 digit DNs; anything else answered (a trunk leg) went to an outside number. */
 function isExternal(s: CallSegment): boolean {

@@ -2,6 +2,7 @@ import { easternTime } from "./phone";
 import type { Classification } from "./classify";
 import type { CallDetails } from "./extract";
 import type { Match } from "./match";
+import { outsideNote } from "./ticket";
 
 /** Slack mrkdwn escaping: stops caller-supplied text from becoming <!channel> pings or links. */
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -14,6 +15,8 @@ export interface EmergencyAlert {
   match: Match;
   /** Taken by the business-hours overflow agent. */
   overflow?: boolean;
+  /** Outside numbers the call was sent to (e.g. Matt Teli's cell). */
+  sentOutside?: string[];
   ticketId: string | null; // null in dry run
   ticketUrl: string | null;
 }
@@ -51,8 +54,10 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
           : !d
             ? ":warning: *After-hours call with no transcript.* Listen to the recording: it may or may not be an emergency."
             : ":telephone_receiver: *After-hours call* (not an emergency). Ticket for the help desk.";
+  const outside = outsideNote(a.sentOutside);
   const lines = [
     head,
+    outside ? `:iphone: *Sent to ${esc(outside)}*` : null,
     `*Caller:* ${esc(d?.caller_name || "not given")}`,
     `*Company:* ${esc(d?.company || "not given")}${
       a.match.companyName && a.match.method !== "placeholder" && a.match.companyName !== d?.company
