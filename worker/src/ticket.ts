@@ -24,6 +24,20 @@ const EMERGENCY_NOTE: Record<Classification["outcome"], string> = {
   spam: "n/a",
 };
 
+/** Wording for calls the business-hours overflow agent took (help desk busy). */
+const OVERFLOW_LABEL: Partial<Record<Classification["outcome"], string>> = {
+  emergency_answered: "EMERGENCY – help desk overflow (answered)",
+  emergency_unanswered: "EMERGENCY – help desk overflow – NO ONE ANSWERED",
+  non_emergency: "Help desk overflow",
+};
+const OVERFLOW_NOTE: Partial<Record<Classification["outcome"], string>> = {
+  emergency_answered: "caller said YES; transferred to the managers queue and answered",
+  emergency_unanswered: "caller said YES; transferred to the managers queue, but NO ONE ANSWERED",
+  non_emergency: "caller said NOT an emergency",
+};
+
+const label = (t: TicketInput) => (t.overflow && OVERFLOW_LABEL[t.cls.outcome]) || LABEL[t.cls.outcome];
+
 export interface TicketInput {
   recordingId: number;
   startedAt: string | null;
@@ -36,21 +50,25 @@ export interface TicketInput {
   cls: Classification;
   match: Match;
   pbxHost: string;
+  /** Taken by the business-hours overflow agent (help desk on break), not the after-hours agent. */
+  overflow?: boolean;
 }
 
 export function ticketTitle(t: TicketInput): string {
   const subject = t.details?.title ?? `Call from ${t.callerId ?? "unknown number"}`;
-  return `${LABEL[t.cls.outcome]}: ${subject}`.slice(0, 120);
+  return `${label(t)}: ${subject}`.slice(0, 120);
 }
 
 export function ticketBody(t: TicketInput): string {
   const d = t.details;
   const line = (label: string, v: string | null | undefined) => (v ? `${label}: ${v}` : null);
   const rows = [
-    `Opened automatically from an after-hours call to the AI receptionist.`,
+    t.overflow
+      ? `Opened automatically from a business-hours call the help desk couldn't take (the help desk queue was on break), answered by the overflow AI receptionist.`
+      : `Opened automatically from an after-hours call to the AI receptionist.`,
     ``,
-    line("Outcome", LABEL[t.cls.outcome]),
-    line("Emergency", d ? EMERGENCY_NOTE[t.cls.outcome] : null),
+    line("Outcome", label(t)),
+    line("Emergency", d ? (t.overflow && OVERFLOW_NOTE[t.cls.outcome]) || EMERGENCY_NOTE[t.cls.outcome] : null),
     line("Call time", easternTime(t.startedAt)),
     line("Called from (reference only, not used for matching)", t.callerId),
     line("Name", d?.caller_name),

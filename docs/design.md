@@ -128,9 +128,12 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
    Keep 8007 and the answering-service forward as a one-click rollback for 30 days, then cancel the answering service.
 
 ## Open
-- [ ] **Business-hours overflow (come back to this):** today the answering service is also used during business hours
-      when nobody picks up at all; the service then calls Matt Teli's cell. Cutting over must not drop this path.
-      Find where 3CX sends daytime no-answer calls to 5000/770-578-5011 and decide the replacement (AI agent, 8006, etc.).
+- [ ] **Business-hours overflow, decided 2026-12-15:** the only daytime path to the answering service is 8003 IT Helpdesk's
+      "On break" route (BreakRoute → 770-578-5011). A full queue just loops 8003 → 8000 → 8003; that timeout stays as is.
+      Replacement: a second AI agent (8101) on that break route, prompt `docs/ai-agent/instructions-business.md`
+      ("our team is helping other customers"; same ticket details; emergencies transfer to the managers queue 8006,
+      no rate). The Worker sweeps both agents when `OVERFLOW_AGENT_EXT` is set and labels these tickets and Slack posts
+      "help desk overflow". The 3CX changes still need approval.
 - [x] **Overnight (10 PM–8 AM ET), decided 2026-12-14:** nobody is woken up, any night. See "Overnight emergencies".
 - [ ] 8006's final step is Matt Teli's mobile (as configured). If it isn't answered, the caller ends up in his cell voicemail,
       not back with the AI. Decide whether to keep that.

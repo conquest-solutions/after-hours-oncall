@@ -53,7 +53,11 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
-- [ ] Business-hours overflow: the answering service is also used when nobody answers during the day (they call Matt Teli's cell).
+- [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only
+      (today that route forwards to 770-578-5011). Queue timeout unchanged. Prompt: `docs/ai-agent/instructions-business.md`.
+      Worker support is deployed and idle until `OVERFLOW_AGENT_EXT` is set in `wrangler.jsonc`.
+      Needs approval in 3CX: create agent 8101 (Assistant For = a new ext forwarding to 8006), set 8003 BreakRoute → 8101,
+      then set `OVERFLOW_AGENT_EXT: "8101"` and deploy. Test with 8003 on break, calling 770-299-4626.
       Needs its own replacement.
 
 ## 5. Cutover (needs approval, after hours)

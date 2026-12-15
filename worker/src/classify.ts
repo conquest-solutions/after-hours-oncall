@@ -25,9 +25,22 @@ export interface Overnight {
   rate: boolean;
 }
 
-export function classify(d: CallDetails, humanAnswered: boolean, overnight: Overnight | null = null): Classification {
+/** "business": the business-hours overflow agent, which transfers emergencies with no rate question. */
+export function classify(
+  d: CallDetails,
+  humanAnswered: boolean,
+  overnight: Overnight | "business" | null = null,
+): Classification {
   if (d.spam_or_wrong_number) {
     return { outcome: "spam", issueType: 0, priority: 0, needsPaging: false };
+  }
+  if (overnight === "business") {
+    if (!d.emergency_requested) {
+      return { outcome: "non_emergency", issueType: ISSUE_TYPE.helpDesk, priority: PRIORITY.medium, needsPaging: false };
+    }
+    return humanAnswered
+      ? { outcome: "emergency_answered", issueType: ISSUE_TYPE.emergency, priority: PRIORITY.high, needsPaging: false }
+      : { outcome: "emergency_unanswered", issueType: ISSUE_TYPE.emergency, priority: PRIORITY.urgent, needsPaging: true };
   }
   // Overnight nobody is rung. An emergency needs a yes to the rate only on nights that ask for it.
   if (overnight && d.emergency_requested && (!overnight.rate || d.rate_accepted === true)) {

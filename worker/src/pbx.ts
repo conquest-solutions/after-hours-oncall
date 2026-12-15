@@ -1,4 +1,4 @@
-import type { Env } from "./env";
+import { agentExts, type Env } from "./env";
 import { last10 } from "./phone";
 
 /** A recording of a call into the AI agent (3CX XAPI `Recordings`). */
@@ -149,7 +149,7 @@ export class Pbx {
   /** Recordings of calls answered by the AI agent that started after `since`. */
   async agentRecordings(since: Date): Promise<AgentRecording[]> {
     const q = new URLSearchParams({
-      $filter: `ToDn eq '${this.env.AI_AGENT_EXT}' and StartTime ge ${since.toISOString()}`,
+      $filter: `(${agentExts(this.env).map((x) => `ToDn eq '${x}'`).join(" or ")}) and StartTime ge ${since.toISOString()}`,
       $orderby: "StartTime asc",
       $top: "50",
       $select:

@@ -214,3 +214,31 @@ describe("slack", () => {
     expect(text).toContain("dry run");
   });
 });
+
+describe("business-hours overflow agent", () => {
+  const match = { method: "placeholder" as const, companyId: "999", companyName: "X", affiliationId: "9990", contactName: null };
+  it("an emergency needs no rate and goes by whether the managers answered", () => {
+    const d = details({ emergency_requested: true, rate_accepted: null, transfer_attempted: true });
+    expect(classify(d, true, "business").outcome).toBe("emergency_answered");
+    const un = classify(d, false, "business");
+    expect(un.outcome).toBe("emergency_unanswered");
+    expect(un.needsPaging).toBe(true);
+    expect(classify(details(), false, "business").outcome).toBe("non_emergency");
+    expect(classify(details({ spam_or_wrong_number: true }), false, "business").outcome).toBe("spam");
+  });
+  it("tickets and Slack say help desk overflow, not after-hours", () => {
+    const d = details({ emergency_requested: true, transfer_attempted: true });
+    const cls = classify(d, false, "business");
+    const t = { recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", overflow: true };
+    const body = ticketBody(t);
+    expect(body).toContain("help desk couldn't take");
+    expect(body).toContain("Outcome: EMERGENCY – help desk overflow – NO ONE ANSWERED");
+    expect(body).not.toContain("after-hours rate");
+    const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, overflow: true, ticketId: null, ticketUrl: null });
+    expect(text.startsWith("<!channel> :rotating_light: *Help desk overflow EMERGENCY")).toBe(true);
+    const plain = details();
+    const msg = emergencyMessage({ cls: classify(plain, false, "business"), details: plain, callerId: null, startedAt: null, match, overflow: true, ticketId: null, ticketUrl: null });
+    expect(msg.text).toContain("*Help desk overflow call*");
+    expect(msg.text.startsWith("<!channel>")).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 import { Accelo } from "./accelo";
 import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify";
-import { isDryRun, num, type Env } from "./env";
+import { isDryRun, isOverflow, num, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { matchCaller } from "./match";
@@ -109,9 +109,11 @@ async function handle(
   const started = new Date(rec.StartTime ?? rec.EndTime);
   const windowEnd = new Date(started.getTime() + num(env.ANSWER_WINDOW_MIN, 45) * 60_000);
   const segments = rec.FromCallerNumber ? await pbx.segmentsFrom(rec.FromCallerNumber, started, windowEnd) : [];
+  const overflow = isOverflow(env, rec.ToDn);
+  const agentExt = overflow ? env.OVERFLOW_AGENT_EXT!.trim() : env.AI_AGENT_EXT;
   const answered = humanAnswered(
     segments,
-    env.AI_AGENT_EXT,
+    agentExt,
     env.IGNORE_DNS.split(",").map((s) => s.trim()).filter(Boolean),
   );
 
@@ -124,11 +126,16 @@ async function handle(
       ? await extractCallDetails(env.ANTHROPIC_API_KEY, transcript, {
           startedAt: rec.StartTime,
         })
-      : basicExtract(transcript, env.AI_AGENT_EXT);
-    // Which agent version took the call: overnight versions never transfer.
-    const at = promptModeAt(new Date(rec.StartTime ?? rec.EndTime), await savedShifts(env));
-    overnightMorning = at.morning;
-    cls = classify(details, answered, at.mode === "day" ? null : { rate: at.mode === "overnight_rate" });
+      : basicExtract(transcript, agentExt);
+    if (overflow) {
+      // Business-hours overflow agent: emergencies go to the managers with no rate question.
+      cls = classify(details, answered, "business");
+    } else {
+      // Which agent version took the call: overnight versions never transfer.
+      const at = promptModeAt(new Date(rec.StartTime ?? rec.EndTime), await savedShifts(env));
+      overnightMorning = at.morning;
+      cls = classify(details, answered, at.mode === "day" ? null : { rate: at.mode === "overnight_rate" });
+    }
     // Give the transfer time to ring through before calling it unanswered.
     if (cls.outcome === "emergency_unanswered" && details.transfer_attempted && ageMin < HANDOFF_MIN) {
       return { recordingId: rec.Id, action: "waiting", detail: "transfer may still be ringing" };
@@ -165,6 +172,7 @@ async function handle(
     cls,
     match,
     pbxHost: env.PBX_HOST,
+    overflow,
   };
   const issue = {
     title: ticketTitle(input),
@@ -183,6 +191,7 @@ async function handle(
       callerId: rec.FromCallerNumber,
       startedAt: rec.StartTime,
       match,
+      overflow,
       ticketId,
       ticketUrl: ticketId ? `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${ticketId}` : null,
     });

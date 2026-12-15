@@ -7,6 +7,8 @@ export interface Env {
   PBX_CLIENT_SECRET: string;
   AI_AGENT_EXT: string;
   IGNORE_DNS: string;
+  /** Optional second AI agent (business-hours overflow behind 8003's "On break" route). Unset = none. */
+  OVERFLOW_AGENT_EXT?: string;
 
   ACCELO_DEPLOYMENT: string;
   ACCELO_CLIENT_ID: string;
@@ -29,6 +31,14 @@ export interface Env {
   TRANSCRIPT_WAIT_MIN: string;
   ANSWER_WINDOW_MIN: string;
 }
+
+/** The AI agent extensions whose calls the sweep turns into tickets. */
+export const agentExts = (env: Env): string[] =>
+  [env.AI_AGENT_EXT, env.OVERFLOW_AGENT_EXT?.trim()].filter((x): x is string => !!x);
+
+/** True when this call was taken by the business-hours overflow agent. */
+export const isOverflow = (env: Env, toDn: string | null | undefined): boolean =>
+  !!env.OVERFLOW_AGENT_EXT?.trim() && toDn === env.OVERFLOW_AGENT_EXT.trim();
 
 /** Anything other than an explicit "0" is a dry run. */
 export const isDryRun = (env: Env): boolean => env.DRY_RUN !== "0";
