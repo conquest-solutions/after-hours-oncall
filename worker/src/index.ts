@@ -4,6 +4,7 @@ import { postSlack } from "./slack";
 import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
 import { shiftStartNotice, shiftStartTest } from "./shiftNotice";
+import { probeHub } from "./hub";
 import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
@@ -30,6 +31,10 @@ export default {
     }
     ctx.waitUntil(sweep(env).then(() => undefined));
     ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));
+    // Hourly: can the Worker read the Hub on-call schedule yet?
+    if (new Date(_event.scheduledTime).getUTCMinutes() === 7) {
+      ctx.waitUntil(probeHub(env).then(() => undefined, () => undefined));
+    }
     // Health checks every 5 minutes.
     if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
       ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));
@@ -174,6 +179,7 @@ export default {
         rawTabs: undefined,
         onCallNow: shiftAt(all, new Date()),
         nextShifts: all.filter((s) => s.date >= today).slice(0, 6),
+        hub: JSON.parse((await env.STATE.get("hub:probe")) ?? "null"),
       });
     }
 

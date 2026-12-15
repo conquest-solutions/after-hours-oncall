@@ -33,6 +33,12 @@ is live (every minute). Real after-hours calls still go to the answering service
       Now: look-only. The shift-start Slack note lists what the sync would change; nothing in 3CX changes until approved.
 
 ## 4. Decisions still open
+- [ ] **Schedule source moving to the Conquest Hub** (hub.csatlanta.com/field/on-call; decided 2026-12-15). The Google Sheet stays the
+      source until the switch is built. Blocked: the Hub's Field Service API refuses API keys ("needs a signed-in staff member");
+      Tom is updating permissions. The Worker has secret HUB_API_KEY and checks hourly (minute 7); the first time it can read
+      GET /api/v1/field-service/schedule/on-call it saves the response (KV hub:oncall) and posts one Slack note. Then: write the
+      Hub parser, switch the source, point the sheet health checks at the Hub, retire the Apps Script. Rotate HUB_API_KEY
+      (it was pasted in chat).
 - [x] Health monitor: checks every 5 min (keys, ring group, sheet, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails; Apps Script email watchdog.
 - [x] Slack note at each shift start: who's on call and who ring group 8010 actually rings (flags a mismatch until the sync is built).
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.

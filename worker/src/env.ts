@@ -20,6 +20,8 @@ export interface Env {
   RUN_TOKEN: string;
   /** Shared with the sheet's Apps Script, which sends the on-call schedule to POST /schedule (secret). */
   SCHEDULE_TOKEN?: string;
+  /** Conquest Hub API key (X-API-Key), for reading the on-call schedule once the Hub allows it. */
+  HUB_API_KEY?: string;
 
   LOOKBACK_HOURS: string;
   TRANSCRIPT_WAIT_MIN: string;
