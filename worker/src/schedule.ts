@@ -1,0 +1,172 @@
+/**
+ * The on-call schedule from the Google Sheet (one tab per year, e.g. "2026").
+ * The sheet pushes its tabs to POST /schedule (Apps Script); the Worker never reads Google itself.
+ *
+ * Layout: column A is a label ("Jan 3-4", "Memorial Day - May 25", "Thanksgiving - Nov 26-27").
+ * Row 1 has the names. Only the tech columns (the group to the right of the blank column) are rung;
+ * an "x" marks the tech on call for that row. The left-hand group is ignored.
+ */
+
+/** Tech column names in the sheet → 3CX extension. Matched case-insensitively on the first word. */
+export const TECH_EXT: Record<string, string> = {
+  "joe w": "3002",
+  tim: "3003",
+  charles: "3004",
+  patrick: "3006",
+  tom: "3001",
+  dylan: "3007",
+};
+
+export const SHIFT = {
+  /** Saturday, Sunday and holidays. */
+  dayStart: 8 * 60,
+  /** Friday evening before a weekend row. */
+  fridayStart: 17 * 60,
+  end: 22 * 60,
+};
+
+export interface ScheduleEntry {
+  label: string;
+  dates: string[]; // YYYY-MM-DD, the days the row covers
+  tech: string | null; // column name
+  ext: string | null;
+}
+
+export interface ParsedSchedule {
+  entries: ScheduleEntry[];
+  warnings: string[];
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+const MONTH_RE = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
+
+/** "Jan 31-Feb 1" → ["2026-01-31", "2026-02-01"]; "New Years Day" → ["2026-01-01"]. */
+export function labelDates(label: string, year: number): string[] {
+  const s = label.toLowerCase();
+  if (/new\s*year/.test(s) && !new RegExp(MONTH_RE).test(s)) return [ymd(year, 1, 1)];
+  const m = new RegExp(`${MONTH_RE}\\s*(\\d{1,2})(?:\\s*-\\s*(?:${MONTH_RE}\\s*)?(\\d{1,2}))?`).exec(s);
+  if (!m) return [];
+  const m1 = MONTHS[m[1]];
+  const d1 = Number(m[2]);
+  const m2 = m[3] ? MONTHS[m[3]] : m1;
+  const d2 = m[4] ? Number(m[4]) : d1;
+  const out: string[] = [];
+  const start = Date.UTC(year, m1 - 1, d1);
+  const end = Date.UTC(year, m2 - 1, d2);
+  if (end < start || end - start > 6 * 86_400_000) return [];
+  for (let t = start; t <= end; t += 86_400_000) {
+    const d = new Date(t);
+    out.push(ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()));
+  }
+  return out;
+}
+
+const isX = (v: unknown) => typeof v === "string" && v.trim().toLowerCase() === "x";
+
+export function parseTab(name: string, values: unknown[][]): ParsedSchedule {
+  const warnings: string[] = [];
+  const year = Number((/\d{4}/.exec(name) ?? [])[0]);
+  if (!year) return { entries: [], warnings: [`tab "${name}": no year in the tab name`] };
+  const header = (values[0] ?? []).map((v) => String(v ?? "").trim());
+  // The tech group starts after the first blank header cell past column A.
+  const blank = header.findIndex((h, i) => i > 0 && h === "");
+  const techCols: { col: number; name: string; ext: string | null }[] = [];
+  for (let i = blank > 0 ? blank + 1 : 1; i < header.length; i++) {
+    if (!header[i]) continue;
+    const key = header[i].toLowerCase();
+    const ext = TECH_EXT[key] ?? TECH_EXT[key.split(/\s+/)[0]] ?? null;
+    techCols.push({ col: i, name: header[i], ext });
+    if (!ext) warnings.push(`tab "${name}": no extension known for "${header[i]}"`);
+  }
+  if (blank <= 0) warnings.push(`tab "${name}": couldn't find the blank column before the tech group`);
+
+  const entries: ScheduleEntry[] = [];
+  for (const row of values.slice(1)) {
+    const label = String(row?.[0] ?? "").trim();
+    if (!label) continue;
+    const dates = labelDates(label, year);
+    if (!dates.length) {
+      warnings.push(`"${label}": couldn't read the dates`);
+      continue;
+    }
+    const marked = techCols.filter((c) => isX(row[c.col]));
+    if (marked.length > 1) warnings.push(`"${label}": more than one tech marked (${marked.map((c) => c.name).join(", ")}); using ${marked[0].name}`);
+    if (!marked.length) warnings.push(`"${label}": no tech marked`);
+    const t = marked[0] ?? null;
+    entries.push({ label, dates, tech: t?.name ?? null, ext: t?.ext ?? null });
+  }
+  return { entries, warnings };
+}
+
+/** Day of week (0 = Sunday) for a YYYY-MM-DD date. */
+const dow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+const addDays = (date: string, n: number) => {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+export interface Shift {
+  date: string;
+  start: number; // minutes after midnight, Eastern
+  end: number;
+  ext: string | null;
+  tech: string | null;
+  label: string;
+}
+
+/**
+ * Every shift the schedule implies: each date in a row is 8 AM–10 PM; the Friday before a row that starts on
+ * a Saturday is 5–10 PM with that row's tech. A date listed in its own row (a holiday) wins over a derived Friday.
+ */
+export function shifts(entries: ScheduleEntry[]): Shift[] {
+  const byDate = new Map<string, Shift>();
+  for (const e of entries) {
+    for (const date of e.dates) {
+      byDate.set(date, { date, start: SHIFT.dayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, label: e.label });
+    }
+  }
+  for (const e of entries) {
+    if (!e.dates.length || dow(e.dates[0]) !== 6) continue;
+    const fri = addDays(e.dates[0], -1);
+    if (!byDate.has(fri)) {
+      byDate.set(fri, { date: fri, start: SHIFT.fridayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, label: e.label });
+    }
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The current time in Eastern: date and minutes after midnight. */
+export function easternNow(now: Date): { date: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** The shift in progress at `now`, if any. */
+export function shiftAt(all: Shift[], now: Date): Shift | null {
+  const { date, minutes } = easternNow(now);
+  return all.find((s) => s.date === date && minutes >= s.start && minutes < s.end) ?? null;
+}
+
+/** Weekend days (Sat/Sun) in the year that no row covers: gaps to fill in the sheet. */
+export function uncoveredWeekends(all: Shift[], year: number): string[] {
+  const covered = new Set(all.map((s) => s.date));
+  const out: string[] = [];
+  for (let t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86_400_000) {
+    const d = new Date(t);
+    if (d.getUTCDay() !== 6) continue;
+    const date = d.toISOString().slice(0, 10);
+    if (!covered.has(date)) out.push(date);
+  }
+  return out;
+}

@@ -2,6 +2,7 @@ import type { Env } from "./env";
 import { sweep } from "./sweep";
 import { postSlack } from "./slack";
 import { Pbx } from "./pbx";
+import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
 export function missingConfig(env: Env): string[] {
@@ -90,6 +91,54 @@ export default {
       });
       return Response.json({ ok: true });
     }
+    // The sheet's Apps Script sends its tabs here: {"tabs":[{"name":"2026","values":[[...],...]}]}.
+    if (url.pathname === "/schedule" && req.method === "POST") {
+      if (!env.SCHEDULE_TOKEN || req.headers.get("authorization") !== `Bearer ${env.SCHEDULE_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      if (Number(req.headers.get("content-length") ?? 0) > 500_000) return new Response("too large", { status: 413 });
+      let body: { tabs?: { name?: unknown; values?: unknown }[] };
+      try {
+        body = await req.json();
+      } catch {
+        return Response.json({ ok: false, error: "body is not JSON" }, { status: 400 });
+      }
+      const tabs = (body.tabs ?? []).filter((t) => typeof t.name === "string" && Array.isArray(t.values));
+      if (!tabs.length) return Response.json({ ok: false, error: "no tabs" }, { status: 400 });
+      const entries: ScheduleEntry[] = [];
+      const warnings: string[] = [];
+      for (const t of tabs) {
+        const p = parseTab(t.name as string, t.values as unknown[][]);
+        entries.push(...p.entries);
+        warnings.push(...p.warnings);
+      }
+      if (!entries.length) return Response.json({ ok: false, error: "no rows could be read", warnings }, { status: 422 });
+      const all = shifts(entries);
+      const years = [...new Set(tabs.map((t) => Number((/\d{4}/.exec(t.name as string) ?? [])[0])).filter(Boolean))];
+      const gaps = years.flatMap((y) => uncoveredWeekends(all, y));
+      const saved = { receivedAt: new Date().toISOString(), tabs: tabs.map((t) => t.name), entries, warnings, gaps };
+      await env.STATE.put("schedule", JSON.stringify(saved));
+      return Response.json({ ok: true, rows: entries.length, warnings, weekendsWithNoRow: gaps.length, onCallNow: shiftAt(all, new Date()) });
+    }
+
+    // What the Worker has from the sheet: GET /schedule with "Authorization: Bearer <RUN_TOKEN>".
+    if (url.pathname === "/schedule" && req.method === "GET") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      const raw = await env.STATE.get("schedule");
+      if (!raw) return Response.json({ ok: false, error: "nothing received from the sheet yet" }, { status: 404 });
+      const saved = JSON.parse(raw) as { entries: ScheduleEntry[] } & Record<string, unknown>;
+      const all = shifts(saved.entries);
+      const today = new Date().toISOString().slice(0, 10);
+      return Response.json({
+        ...saved,
+        entries: undefined,
+        onCallNow: shiftAt(all, new Date()),
+        nextShifts: all.filter((s) => s.date >= today).slice(0, 6),
+      });
+    }
+
     return new Response("not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

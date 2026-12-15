@@ -18,6 +18,8 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   SLACK_WEBHOOK_URL: string; // incoming webhook for the on-call channel (secret)
   RUN_TOKEN: string;
+  /** Shared with the sheet's Apps Script, which sends the on-call schedule to POST /schedule (secret). */
+  SCHEDULE_TOKEN?: string;
 
   LOOKBACK_HOURS: string;
   TRANSCRIPT_WAIT_MIN: string;

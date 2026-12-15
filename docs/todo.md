@@ -17,9 +17,9 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
 
 ## 3. On-call sync (Worker reads the Google Sheet)
-- [ ] Decide how the Worker reads the sheet: Google service account (recommended) or published CSV link.
-- [ ] Parse the `2026` tab (tech column only; Joe Walsh 3002, Tim Nguyen 3003, Charles Loudermilk 3004, Patrick Page 3006,
-      Tom Rowlinson 3001, Dylan Merry 3007).
+- [x] The sheet pushes its schedule to the Worker with Apps Script (the shared drive blocks outside sharing). See `docs/sheet/README.md`.
+- [ ] Joe: install the Apps Script in the sheet and add the `SCHEDULE_TOKEN` Worker secret (steps in `docs/sheet/README.md`).
+- [x] Parse the year tabs: 47 rows of 2026 read with no warnings; Friday 5–10 PM and holidays handled (`worker/src/schedule.ts`).
 - [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 30 s, no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
