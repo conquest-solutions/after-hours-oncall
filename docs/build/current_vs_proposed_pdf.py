@@ -71,7 +71,7 @@ new_flow = steps([
     "It asks if it's an emergency. If it isn't: one short question about the problem, then "
     "“anything else to note?”, and a ticket.",
     "Emergency: the caller must clearly accept the after-hours rate, then the AI <b>transfers the live call</b>.",
-    "It rings <b>only the techs on call</b> (help desk + field, from the Google Sheet) on their 3CX apps for 60 s.",
+    "It rings <b>only the techs on call</b> (help desk + field, from the on-call schedule in the Conquest Hub) on their 3CX apps for 60 s.",
     "No answer: straight to the managers queue (8006). Never an extension voicemail.",
     "Within about a minute: an <b>Accelo ticket</b> under the matched client, plus a <b>Slack alert</b> for emergencies "
     "(<b>@channel</b> if nobody answered).",
@@ -170,7 +170,7 @@ story = [
         *bullets([
             "<b>Faster help for clients.</b> Emergency callers stay on the line and are transferred live to the on-call "
             "techs. No message-and-callback loop.",
-            "<b>The right person, every time.</b> Routing follows the on-call schedule in the Google Sheet. During a shift "
+            "<b>The right person, every time.</b> Routing follows the on-call schedule in the Conquest Hub, read every 10 minutes. During a shift "
             "the system keeps both on-call techs set to Available.",
             "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "
             "<b>@channel</b>. Calls never end in someone's voicemail box.",
@@ -187,11 +187,11 @@ story = [
     KeepTogether([
         Paragraph("Where it stands and next steps if approved", H2),
         *bullets([
-            "<b>Tested so far</b> (test number only, no client calls): the AI receptionist handled normal calls, emergencies "
-            "and a live transfer. Automatic Accelo tickets and Slack alerts work.",
+            "<b>Tested so far</b> (test number only): normal calls, emergencies and a live transfer; Accelo tickets and "
+            "Slack alerts work. Schedule from the Conquest Hub, shift-start notes, overnight mode and health checks are built.",
             "<b>Decision needed:</b> approval to move after-hours calls from the answering service to this flow.",
-            "<b>Before cutover:</b> sync the on-call schedule from the Google Sheet and the on-call readiness check. "
-            "Finish the remaining test calls.",
+            "<b>Before cutover:</b> turn on the on-call readiness check (it runs look-only today) and finish the "
+            "remaining test calls.",
             "<b>Cutover, once approved</b> (after hours): point after-hours calls at the AI receptionist and watch the first night. "
             "Keep the answering service as a one-click fallback for 30 days, then cancel it.",
             "<b>Shift hours:</b> on-call tech Fri 5–10 PM and Sat/Sun/holidays 8 AM–10 PM. "
