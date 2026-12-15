@@ -39,9 +39,9 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
            ├─ not a clear yes → ask once more → still no → NO path
            └─ YES ─▶ "connecting you to our on-call team" → Urgent: Interrupt Boss → ext 5000
                      │
-                     │ QUIET HOURS (draft 10 PM–8 AM, to be confirmed): nobody is rung. The AI takes full details
-                     │ and tells the caller the on-call team calls back from 7 AM.
-                     │ ▶ TICKET Urgent + texts to the team; paging calls start at the end of quiet hours
+                     │ OVERNIGHT 10 PM–8 AM (decided 2026-12-14): nobody is rung, no transfer. The AI takes the
+                     │ details and says the on-call team will call them back in the morning (no time promised).
+                     │ ▶ TICKET Urgent + Slack @channel; reminder in Slack at 8 AM (see "Overnight emergencies")
                      ▼
               ext 5000 forwarding (set by the Worker):
                 weekend/holiday shift → ring group: on-call tech's 3CX app (~30 s) → no answer/busy/declined → 8006
@@ -131,8 +131,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] **Business-hours overflow (come back to this):** today the answering service is also used during business hours
       when nobody picks up at all; the service then calls Matt Teli's cell. Cutting over must not drop this path.
       Find where 3CX sends daytime no-answer calls to 5000/770-578-5011 and decide the replacement (AI agent, 8006, etc.).
-- [ ] **Quiet hours (draft 10 PM–8 AM ET)**: confirm with techs and management. Do they apply to weeknight managers? Does a true
-      overnight emergency wake anyone? Same on weekends and holidays? Times live in the Sheet's `Settings` tab.
+- [x] **Overnight (10 PM–8 AM ET), decided 2026-12-14:** nobody is woken up, any night. See "Overnight emergencies".
 - [ ] 8006's final step is Matt Teli's mobile (as configured). If it isn't answered, the caller ends up in his cell voicemail,
       not back with the AI. Decide whether to keep that.
 - [ ] Test: does "Interrupt Boss" follow ext 5000's forwarding? If not: a Receptionist agent with a Route-by-Topic rule → ext 5000.
@@ -168,3 +167,23 @@ doesn't look. Every minute during a shift, the Worker reads the on-call tech's e
   approval: they change a user's live settings.
 - Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2" + logged out. The Worker would fix both at shift start.
 - Open: at the end of a shift, put the tech's status and queue login back the way they were, or leave them?
+
+## Overnight emergencies (10 PM–8 AM ET)
+
+Decided 2026-12-14: an emergency that comes in overnight doesn't ring anyone, any night of the week.
+
+- **What the caller hears:** the normal intake, then "Is this an emergency?". On yes: "Briefly, what's going on?", then
+  something like "I've marked this as an emergency. Our on-call team will call you back in the morning." Then the notes
+  question and the goodbye. **No time is promised**, and the AI never says "8 AM".
+- **No transfer:** the AI doesn't call the hand-off tool overnight.
+- **How the AI knows it's overnight:** 3CX gives the agent one prompt. The Worker swaps the emergency step at 10 PM and
+  back at 8 AM (PATCH the agent's prompt, then read it back to confirm). If a swap fails, Slack gets a warning right away.
+  The repo keeps both versions: `instructions.md` (day) and an overnight variant.
+- **Ticket:** Emergency / Urgent, marked "overnight: call back in the morning".
+- **Slack:** a post with `@channel` when the call comes in (anyone awake can act), and a reminder at 8 AM listing every
+  overnight emergency still open.
+- **Who calls back:** the 8 AM reminder goes to the channel. On weekends and holidays the on-call tech's shift starts at
+  8 AM; on weekdays the help desk opens at 8 AM.
+- **Open:** does the AI still ask the caller to accept the after-hours rate overnight? A weekday-morning callback happens
+  during business hours.
+
