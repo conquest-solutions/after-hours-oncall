@@ -110,25 +110,6 @@ def compare_table():
     return t
 
 
-incident = [
-    ["Time (ET)", "What happened"],
-    ["8:18", "Emergency call reaches the answering service"],
-    ["8:23", "The service calls back: on-call queue 8005 rings the logged-in techs for 30 s. None were on call. No answer"],
-    ["8:24", "Managers queue starts; the service hangs up after 54 s"],
-    ["8:43 – 9:37", "Four retries, each hanging up after 15–23 s, before the 30 s hand-off to the managers"],
-    ["9:44", "A tech calls the client back, <b>about 1 hour 26 minutes</b> after the call"],
-]
-
-
-def incident_table():
-    data = [[Paragraph(c, CELLB if r == 0 else CELL) for c in row] for r, row in enumerate(incident)]
-    t = Table(data, colWidths=[1.0 * inch, 6.0 * inch])
-    t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), LIGHT), ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-    ]))
-    return t
 
 
 def footer(canvas, doc):
@@ -156,16 +137,7 @@ story = [
           colWidths=[3.55 * inch, 3.55 * inch],
           style=TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                             ("RIGHTPADDING", (0, 0), (-1, -1), 0)])),
-    KeepTogether([
-        Paragraph("Why change: the McBride Research call (Dec 12, 2026)", H2),
-        Paragraph("A real emergency call shows the current flow's weak points:", BODY), Spacer(1, 3),
-        incident_table(), Spacer(1, 4),
-        Paragraph("Root causes: on-call queue 8005 rang the techs logged in to it, and none of them was the tech on call "
-                  "(a snapshot later that morning showed about seven logged in), so nobody owned the call. "
-                  "The service's retries hung up before 3CX could hand the call to the managers. And because recording "
-                  "was off on the on-call queues, there was nothing to review.", SMALL),
-    ]),
-    KeepTogether([Paragraph("Side by side", H2), compare_table()]),
+    Paragraph("Side by side", H2), compare_table(),
     KeepTogether([
         Paragraph("Expected benefits", H2),
         *bullets([
