@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelDates, parseTab, shiftAt, shifts, uncoveredWeekends } from "../src/schedule";
+import { labelDates, parseTab, shiftAt, shiftMembers, shifts, uncoveredWeekends } from "../src/schedule";
 
 // Same shape as the real "2026" tab: left group, a blank column, then the tech group.
 const header = ["2026 On-Call ", "Peter", "Open", "Jeremiah", "Lou", "Julian", "Brandon", "", "Joe W", "Tim", "Charles", "Patrick", "Tom ", "Dylan"];
@@ -39,9 +39,18 @@ describe("parseTab", () => {
   ];
   const p = parseTab("2026", values);
 
-  it("takes the tech from the tech group only, with the extension", () => {
-    expect(p.entries[0]).toMatchObject({ label: "New Years Day", tech: "Tom", ext: "3001" });
+  it("reads the help desk tech and the field tech, with extensions", () => {
+    expect(p.entries[0]).toMatchObject({ label: "New Years Day", tech: "Tom", ext: "3001", fieldTech: "Lou", fieldExt: "1005" });
     expect(p.entries[1]).toMatchObject({ dates: ["2026-01-03", "2026-01-04"], tech: "Dylan", ext: "3007" });
+  });
+  it("'Open' in the field group means no field tech, without a warning", () => {
+    const q = parseTab("2026", [header, row("Feb 14-15", "Patrick", "Open")]);
+    expect(q.entries[0]).toMatchObject({ ext: "3006", fieldTech: null, fieldExt: null });
+    expect(q.warnings).toEqual([]);
+    expect(shiftMembers(shifts(q.entries)[1])).toEqual(["3006"]);
+  });
+  it("both techs are ring group members", () => {
+    expect(shiftMembers(shifts(p.entries).find((s) => s.date === "2026-01-03")!)).toEqual(["3007", "1005"]);
   });
   it("warns about a row with no tech and skips the totals row", () => {
     expect(p.warnings).toContain('"Dec 19-20": no tech marked');

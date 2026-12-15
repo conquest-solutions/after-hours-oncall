@@ -3,11 +3,21 @@
  * The sheet pushes its tabs to POST /schedule (Apps Script); the Worker never reads Google itself.
  *
  * Layout: column A is a label ("Jan 3-4", "Memorial Day - May 25", "Thanksgiving - Nov 26-27").
- * Row 1 has the names. Only the tech columns (the group to the right of the blank column) are rung;
- * an "x" marks the tech on call for that row. The left-hand group is ignored.
+ * Row 1 has the names: the field techs, a blank column, then the help desk techs. An "x" in each group marks
+ * who's on call for that row. Both are rung (ring group 8010). "Open" in the field group means no field tech.
  */
 
-/** Tech column names in the sheet → 3CX extension. Matched case-insensitively on the first word. */
+/** Field tech column names (left-hand group) → 3CX extension. "Open" = no field tech that row. */
+export const FIELD_EXT: Record<string, string | null> = {
+  peter: "1007",
+  open: null,
+  jeremiah: "1004",
+  lou: "1005",
+  julian: "1010",
+  brandon: "1012",
+};
+
+/** Help desk tech column names (right-hand group) → 3CX extension. Matched case-insensitively on the first word. */
 export const TECH_EXT: Record<string, string> = {
   "joe w": "3002",
   tim: "3003",
@@ -28,8 +38,10 @@ export const SHIFT = {
 export interface ScheduleEntry {
   label: string;
   dates: string[]; // YYYY-MM-DD, the days the row covers
-  tech: string | null; // column name
+  tech: string | null; // help desk tech (column name)
   ext: string | null;
+  fieldTech: string | null; // field tech (column name); null when "Open" or unmarked
+  fieldExt: string | null;
 }
 
 export interface ParsedSchedule {
@@ -75,6 +87,14 @@ export function parseTab(name: string, values: unknown[][]): ParsedSchedule {
   const header = (values[0] ?? []).map((v) => String(v ?? "").trim());
   // The tech group starts after the first blank header cell past column A.
   const blank = header.findIndex((h, i) => i > 0 && h === "");
+  const fieldCols: { col: number; name: string; ext: string | null; open: boolean }[] = [];
+  for (let i = 1; i < (blank > 0 ? blank : 1); i++) {
+    if (!header[i]) continue;
+    const key = header[i].toLowerCase().split(/\s+/)[0];
+    const known = key in FIELD_EXT;
+    fieldCols.push({ col: i, name: header[i], ext: known ? FIELD_EXT[key] : null, open: key === "open" });
+    if (!known) warnings.push(`tab "${name}": no extension known for field tech "${header[i]}"`);
+  }
   const techCols: { col: number; name: string; ext: string | null }[] = [];
   for (let i = blank > 0 ? blank + 1 : 1; i < header.length; i++) {
     if (!header[i]) continue;
@@ -98,7 +118,11 @@ export function parseTab(name: string, values: unknown[][]): ParsedSchedule {
     if (marked.length > 1) warnings.push(`"${label}": more than one tech marked (${marked.map((c) => c.name).join(", ")}); using ${marked[0].name}`);
     if (!marked.length) warnings.push(`"${label}": no tech marked`);
     const t = marked[0] ?? null;
-    entries.push({ label, dates, tech: t?.name ?? null, ext: t?.ext ?? null });
+    const fieldMarked = fieldCols.filter((c) => isX(row[c.col]));
+    if (fieldMarked.length > 1) warnings.push(`"${label}": more than one field tech marked (${fieldMarked.map((c) => c.name).join(", ")}); using ${fieldMarked[0].name}`);
+    if (!fieldMarked.length) warnings.push(`"${label}": no field tech marked`);
+    const f = fieldMarked[0] && !fieldMarked[0].open ? fieldMarked[0] : null;
+    entries.push({ label, dates, tech: t?.name ?? null, ext: t?.ext ?? null, fieldTech: f?.name ?? null, fieldExt: f?.ext ?? null });
   }
   return { entries, warnings };
 }
@@ -117,8 +141,13 @@ export interface Shift {
   end: number;
   ext: string | null;
   tech: string | null;
+  fieldExt: string | null;
+  fieldTech: string | null;
   label: string;
 }
+
+/** Extensions to put in ring group 8010 for a shift: the help desk tech and the field tech. */
+export const shiftMembers = (s: Shift): string[] => [s.ext, s.fieldExt].filter((x): x is string => !!x);
 
 /**
  * Every shift the schedule implies: each date in a row is 8 AM–10 PM; the Friday before a row that starts on
@@ -128,14 +157,14 @@ export function shifts(entries: ScheduleEntry[]): Shift[] {
   const byDate = new Map<string, Shift>();
   for (const e of entries) {
     for (const date of e.dates) {
-      byDate.set(date, { date, start: SHIFT.dayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, label: e.label });
+      byDate.set(date, { date, start: SHIFT.dayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, fieldExt: e.fieldExt, fieldTech: e.fieldTech, label: e.label });
     }
   }
   for (const e of entries) {
     if (!e.dates.length || dow(e.dates[0]) !== 6) continue;
     const fri = addDays(e.dates[0], -1);
     if (!byDate.has(fri)) {
-      byDate.set(fri, { date: fri, start: SHIFT.fridayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, label: e.label });
+      byDate.set(fri, { date: fri, start: SHIFT.fridayStart, end: SHIFT.end, ext: e.ext, tech: e.tech, fieldExt: e.fieldExt, fieldTech: e.fieldTech, label: e.label });
     }
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));

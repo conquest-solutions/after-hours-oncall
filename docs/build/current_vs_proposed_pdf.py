@@ -71,7 +71,7 @@ new_flow = steps([
     "It asks if it's an emergency. If it isn't: one short question about the problem, then "
     "“anything else to note?”, and a ticket.",
     "Emergency: the caller must clearly accept the after-hours rate, then the AI <b>transfers the live call</b>.",
-    "It rings <b>only the tech on call</b> (from our Google Sheet schedule) on their 3CX app, about 30 seconds.",
+    "It rings <b>only the techs on call</b> (help desk + field, from the Google Sheet) on their 3CX apps, about 30 s.",
     "No answer: straight to the managers queue (8006). Never an extension voicemail.",
     "Within about a minute: an <b>Accelo ticket</b> under the matched client, plus a <b>Slack alert</b> for emergencies "
     "(<b>@channel</b> if nobody answered).",
@@ -80,7 +80,7 @@ new_flow = steps([
 compare_rows = [
     ["", "Current (answering service)", "Proposed (AI + on-call routing)"],
     ["Who answers", "Outside service, which re-dials us", "Our own AI receptionist, on our phone system"],
-    ["Who gets rung", "On-call queue 8005: every tech logged in to it", "Only the tech on call, from the Sheet"],
+    ["Who gets rung", "On-call queue 8005: every tech logged in to it", "Only the on-call help desk + field tech"],
     ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
     ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
     ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @channel"],
@@ -169,7 +169,7 @@ story = [
         Paragraph("Expected benefits", H2),
         *bullets([
             "<b>Faster help for clients.</b> Emergency callers stay on the line and are transferred live to the on-call "
-            "tech. No message-and-callback loop.",
+            "techs. No message-and-callback loop.",
             "<b>The right person, every time.</b> Routing follows the on-call schedule in the Google Sheet. During a shift "
             "the system makes sure that tech is logged in and Available.",
             "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "

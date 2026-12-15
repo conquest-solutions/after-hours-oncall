@@ -10,9 +10,9 @@ Replaces the outside answering service (770-578-5011).
 |---|---|---|
 | AI agent **"Conquest After-Hours"** (Personal Assistant, Assistant For = ext 5000) | 3CX | Answers after-hours calls, collects details, gets the emergency-rate yes, transfers emergencies |
 | Ext **5000** "Answering Service" (rename "On-Call Technician" at cutover) | 3CX | Hand-off point. Forwards to ring group "On-Call" (weekend/holiday shift) or 8006 (weeknight), set by the Worker |
-| Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | One member: the on-call tech's extension (rings their 3CX app), set by the Worker. ~30 s, no answer → 8006. Never a member's voicemail |
+| Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | Two members, set by the Worker: the on-call help desk tech and the on-call field tech (decided 2026-12-15), both ringing at once on their 3CX apps. ~30 s, no answer → 8006. Never a member's voicemail |
 | Queue **8006** On-Call Management | 3CX | **As configured today**: Hunt Matt Teli 1200 → Ben Johnson 2000 → Matt Retter 2002 → Rose Retter 1000, 25 s each, max wait 85 s, then Matt Teli's mobile |
-| **Google Sheet** "On-call schedule" (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group (Peter, Jeremiah, Lou, Julian, Brandon, Open) is not rung |
+| **Google Sheet** "On-call schedule" (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group is the field techs (Peter 1007, Jeremiah 1004, Lou 1005, Julian 1010, Brandon 1012; "Open" = none). Both the help desk tech and the field tech on call are rung |
 | **Cloudflare Worker** `after-hours` | Cloudflare | Cron: on-call sync and status check, ticket sweep, paging for unanswered emergencies |
 | **Accelo API** | Accelo | Tickets under the matched contact and company |
 | **Telnyx API** | Telnyx | SMS and voice paging |
@@ -140,13 +140,13 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Create the Accelo placeholder company "After-Hours – Unmatched Caller".
 - [ ] Confirm shift hours (draft: Fri 5–10 PM; Sat/Sun/holidays 8 AM–10 PM) and quiet hours 10 PM–8 AM.
 - [ ] Fill in the missing 2026 rows (Jun 8–Aug 21).
-- [ ] Tech rotation: Page 3006, Walsh 3002, Nguyen 3003, Merry 3007, Loudermilk 3004, Rowlinson 3001 (paired field tech later).
+- [x] Tech rotation and paired field tech come from the sheet (help desk + field tech both ring, 2026-12-15).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
 
 ## On-call readiness check (and fix)
 
 Requested 2026-12-14. **Only during an on-call shift** (Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM). Outside shifts the Worker
-doesn't look. Every minute during a shift, the Worker reads the on-call tech's extension (from the sheet) through the XAPI:
+doesn't look. Every minute during a shift, the Worker reads both on-call techs' extensions (help desk and field, from the sheet) through the XAPI:
 
 | Check | XAPI field | Must be | If not, the Worker |
 |---|---|---|---|

@@ -17,8 +17,8 @@ After that the sheet sends itself on every change and hourly. The token lives in
 
 ## Rules for the sheet
 - One tab per year, named with the year (`2026`, `2027`). The script sends this year's tab and next year's if it exists.
-- Row 1: names. A blank column separates the left-hand group (not rung) from the tech group.
+- Row 1: names. Field techs on the left, a blank column, then help desk techs. Both on-call techs ring (ring group 8010).
 - Column A: `Jan 3-4`, `Jan 31-Feb 1`, `Memorial Day - May 25`, `Thanksgiving - Nov 26-27`, `New Years Day`.
-- One `x` per row in the tech group. Names map to extensions in `worker/src/schedule.ts` (`TECH_EXT`).
-  A new tech needs a line there.
+- One `x` per row in each group. "Open" in the field group means no field tech that row.
+  Names map to extensions in `worker/src/schedule.ts` (`FIELD_EXT`, `TECH_EXT`). A new tech needs a line there.
 - Shifts: each listed date 8 AM–10 PM; the Friday before a Saturday row, 5–10 PM.
