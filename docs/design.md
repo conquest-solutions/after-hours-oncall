@@ -171,6 +171,7 @@ doesn't look. Every minute during a shift, the Worker reads the on-call tech's e
 ## Overnight emergencies (10 PM–8 AM ET)
 
 Decided 2026-12-14: an emergency that comes in overnight doesn't ring anyone, any night of the week.
+This matches today: the answering service is instructed not to call anyone after 10 PM.
 
 - **What the caller hears:** the normal intake, then "Is this an emergency?". On yes: "Briefly, what's going on?", then
   something like "I've marked this as an emergency. Our on-call team will call you back in the morning." Then the notes

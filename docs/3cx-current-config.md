@@ -11,6 +11,7 @@ Read-only, from the XAPI (`joemotest` client) and from call logs (Conquest Hub).
       2 → 8008 "Emergency Rate Announcement" (prompt: Emergency Rate Message 3-31-25.wav) → ext 5000 → answering service 770-578-5011
       no input for 60 s → 8008 (silence is treated as an emergency)
 Answering service → calls 470-285-1001 → queue 8005 (at all hours) → no answer → 8006 → Matt Teli's mobile
+(The 3CX path works at all hours, but the answering service is instructed not to call after 10 PM.)
 ```
 
 ## Queues and ring groups
