@@ -1,0 +1,22 @@
+{
+  // conquest-cbsi-relay: posts CBSI answering-service tickets (Accelo) to Slack #it-team.
+  // Replaces the Pipedream/TommyBot relay that died on 2026-12-04. Separate from the after-hours-oncall
+  // Worker so deploys of one never touch the other. Deploy: npx wrangler deploy -c wrangler.cbsi.jsonc
+  // Secrets (wrangler secret put NAME -c wrangler.cbsi.jsonc): ACCELO_CLIENT_ID, ACCELO_CLIENT_SECRET,
+  // SLACK_BOT_TOKEN (or SLACK_IT_TEAM_WEBHOOK_URL), ACCELO_WEBHOOK_KEY, RUN_TOKEN; optional SLACK_WEBHOOK_URL (on-call fallback).
+  "name": "conquest-cbsi-relay",
+  "main": "src/cbsi-worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["*/2 * * * *"] },
+  "observability": { "enabled": true },
+  "kv_namespaces": [{ "binding": "STATE", "id": "41f96711eeb6428a9e55beb64e7da203" }],
+  "vars": {
+    "ACCELO_DEPLOYMENT": "conquestsolutions",
+    // "0" = live (posts to #it-team), set 2026-12-14 after a clean dry run. Anything else logs what it would post.
+    "CBSI_RELAY_DRY_RUN": "0",
+    "SLACK_IT_TEAM_CHANNEL": "G03MSKYM7",
+    "CBSI_ALERT_AFTER_MIN": "15",
+    "CBSI_STALE_MIN": "15"
+  }
+}
