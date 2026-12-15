@@ -87,3 +87,25 @@ export async function postSlack(webhookUrl: string, body: { text: string }): Pro
   });
   if (!res.ok) throw new Error(`Slack webhook: HTTP ${res.status}`);
 }
+
+/** Where 3CX sends a call when the AI agent can't start (the agent's AgentFallback setting). */
+export interface FallbackDest {
+  number: string | null;
+  name: string | null;
+}
+
+/** @channel post for a call the AI agent didn't answer: no ticket exists, so someone must follow up. */
+export function fallbackMessage(a: { callerId: string | null; startedAt: string | null; agentExt: string; dest: FallbackDest | null }): { text: string } {
+  const where = a.dest?.number
+    ? `${a.dest.name ? `${esc(a.dest.name)} ` : ""}(${esc(a.dest.number)})`
+    : "the agent's fallback";
+  return {
+    text: [
+      `<!channel> :rotating_light: *The AI agent (${esc(a.agentExt)}) didn't answer a call.* 3CX sent it to ${where}. ` +
+        "No ticket was made: check whether the caller reached someone, and call them back if not.",
+      `*Caller:* ${esc(a.callerId || "unknown number")}`,
+      a.startedAt ? `*Call time:* ${esc(easternTime(a.startedAt) ?? a.startedAt)}` : null,
+      "_Likely a 3CX AI or OpenAI problem. Check the agent in 3CX (Voice & Chat → AI agents) and test it on 770-299-4626._",
+    ].filter(Boolean).join("\n"),
+  };
+}

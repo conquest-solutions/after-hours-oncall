@@ -56,6 +56,9 @@ is live (every minute). Real after-hours calls still go to the answering service
       Needs its own replacement.
 
 ## 5. Cutover (needs approval, after hours)
+- [ ] AI agent fallback (Options → AI unavailable): 8007 → ring group 8010 (decided 2026-12-15), once the on-call sync keeps 8010's
+      members current. Then the answering service can be cancelled. The Worker already posts Slack @channel for every call
+      the agent didn't answer (caller, time, where 3CX sent it; no ticket is made for those).
 - [ ] 8002's after-hours route → AI agent 8100 (the fallback stays 8007).
 - [ ] AI agent "Assistant For" → ext 5000 (it's 3000 for testing).
 - [ ] Rename ext 5000 "On-Call Technician" (first "On-Call", last "Technician"), so the 3CX transfer line names no staff.

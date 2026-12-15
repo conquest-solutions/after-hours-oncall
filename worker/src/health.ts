@@ -237,6 +237,11 @@ export async function reportChecks(env: Env, checks: Check[], now = new Date()):
 }
 
 /** One-off events (not checks): e.g. the AI agent didn't start and the call went to the old menu. */
+/** Post a ready-made Slack message (already escaped), with the same Accelo fallback if Slack fails. */
+export async function reportRaw(env: Env, text: string, name = "event"): Promise<void> {
+  await alert(env, text, { name, ok: false, detail: text });
+}
+
 export async function reportEvent(env: Env, text: string): Promise<void> {
   await alert(env, `:warning: *After-hours system problem:* ${esc(text)}`, { name: "event", ok: false, detail: text });
 }

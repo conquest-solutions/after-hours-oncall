@@ -5,9 +5,9 @@ import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { matchCaller } from "./match";
 import { humanAnswered, outsideLegs, Pbx, type AgentRecording } from "./pbx";
-import { emergencyMessage, postSlack } from "./slack";
+import { emergencyMessage, fallbackMessage, postSlack, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
-import { reportEvent, type SweepHealth } from "./health";
+import { reportEvent, reportRaw, type SweepHealth } from "./health";
 import { promptModeAt, recordOvernight } from "./overnight";
 import { savedShifts } from "./shiftNotice";
 
@@ -18,6 +18,8 @@ export interface SweepResult {
   ticketId?: string;
   /** Dry run only: the ticket and Slack post it would have made, kept for review. */
   preview?: { issue: unknown; slack: unknown };
+  /** Set when the AI agent didn't start and 3CX sent the caller to the agent's fallback. */
+  fallback?: { callerId: string | null; startedAt: string | null; agentExt: string };
 }
 
 const KEEP = 30 * 24 * 3600; // remember handled calls for 30 days
@@ -70,10 +72,15 @@ export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> 
     failed: results.filter((r) => r.action === "error").map((r) => ({ recordingId: r.recordingId, detail: r.detail.slice(0, 200) })),
   };
   await env.STATE.put("health:sweep", JSON.stringify(health));
-  // The AI agent didn't start (3CX AI or OpenAI problem): the caller got the old after-hours menu.
-  for (const r of results) {
-    if (!dry && r.action === "skipped" && r.detail.startsWith("agent didn't start")) {
-      await reportEvent(env, `The AI agent didn't start on a call (recording ${r.recordingId}); the caller got the old after-hours menu (8007). Check the 3CX AI agent and its OpenAI key.`);
+  // The AI agent didn't start (3CX AI or OpenAI problem): 3CX sent the caller to the agent's fallback and no ticket
+  // exists, so post @channel with the caller's number. Once per call (the call is then remembered as handled).
+  const fallbacks = results.filter((r) => r.fallback);
+  if (!dry && fallbacks.length) {
+    const dests = new Map<string, FallbackDest | null>();
+    for (const r of fallbacks) {
+      const f = r.fallback!;
+      if (!dests.has(f.agentExt)) dests.set(f.agentExt, await fallbackDest(env, f.agentExt));
+      await reportRaw(env, fallbackMessage({ ...f, dest: dests.get(f.agentExt) ?? null }).text, "ai-fallback");
     }
   }
 
@@ -98,7 +105,12 @@ async function handle(
   // recording has no transcript. That caller is on the old night path, so no ticket from here.
   const lengthS = rec.StartTime ? (ended.getTime() - new Date(rec.StartTime).getTime()) / 1000 : Infinity;
   if (!transcript && lengthS < 10) {
-    return { recordingId: rec.Id, action: "skipped", detail: `agent didn't start (${lengthS.toFixed(1)} s, no transcript): fallback` };
+    return {
+      recordingId: rec.Id,
+      action: "skipped",
+      detail: `agent didn't start (${lengthS.toFixed(1)} s, no transcript): fallback`,
+      fallback: { callerId: rec.FromCallerNumber, startedAt: rec.StartTime, agentExt: rec.ToDn ?? env.AI_AGENT_EXT },
+    };
   }
   if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 2)) {
     return { recordingId: rec.Id, action: "waiting", detail: "transcript not ready" };
@@ -229,4 +241,15 @@ async function handle(
     });
   }
   return { recordingId: rec.Id, action: "created", detail, ticketId };
+}
+
+/** The agent's fallback destination as set in 3CX now (null if it can't be read). */
+async function fallbackDest(env: Env, agentExt: string): Promise<FallbackDest | null> {
+  try {
+    const { settings } = await new Pbx(env).agent(agentExt);
+    const fb = (settings as unknown as { AgentFallback?: { Number?: string; Name?: string } }).AgentFallback;
+    return fb?.Number ? { number: fb.Number, name: fb.Name ?? null } : null;
+  } catch {
+    return null;
+  }
 }

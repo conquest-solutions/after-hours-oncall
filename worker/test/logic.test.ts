@@ -267,3 +267,17 @@ describe("calls that end on an outside number (Matt Teli's cell)", () => {
     expect(text).toContain(":iphone: *Sent to Matt Teli's cell (678-770-6393).");
   });
 });
+
+describe("AI agent fallback alert", () => {
+  it("pings @channel with the caller, the time and where 3CX sent the call", async () => {
+    const { fallbackMessage } = await import("../src/slack");
+    const { text } = fallbackMessage({
+      callerId: "+17705550100", startedAt: "2026-12-19T03:00:00Z", agentExt: "8100",
+      dest: { number: "8010", name: "On-Call" },
+    });
+    expect(text.startsWith("<!channel> :rotating_light: *The AI agent (8100) didn't answer a call.* 3CX sent it to On-Call (8010).")).toBe(true);
+    expect(text).toContain("*Caller:* +17705550100");
+    expect(text).toContain("No ticket was made");
+    expect(fallbackMessage({ callerId: null, startedAt: null, agentExt: "8100", dest: null }).text).toContain("sent it to the agent's fallback");
+  });
+});
