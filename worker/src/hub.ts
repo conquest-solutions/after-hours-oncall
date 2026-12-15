@@ -9,6 +9,12 @@ import { postSlack } from "./slack";
  */
 export const HUB_ONCALL_URL = "https://api.hub.csatlanta.com/api/v1/field-service/schedule/on-call";
 
+/** The Hub needs from/to (YYYY-MM-DD, from first): ask for a week back through ~13 months ahead. */
+export function hubRangeUrl(now: Date): string {
+  const day = (ms: number) => new Date(now.getTime() + ms * 86_400_000).toISOString().slice(0, 10);
+  return `${HUB_ONCALL_URL}?from=${day(-7)}&to=${day(400)}`;
+}
+
 export interface HubProbe {
   at: string;
   status: number;
@@ -20,7 +26,7 @@ export async function probeHub(env: Env, now = new Date()): Promise<HubProbe | n
   let probe: HubProbe;
   let body = "";
   try {
-    const res = await fetch(HUB_ONCALL_URL, { headers: { "X-API-Key": env.HUB_API_KEY, accept: "application/json" } });
+    const res = await fetch(hubRangeUrl(now), { headers: { "X-API-Key": env.HUB_API_KEY, accept: "application/json" } });
     body = await res.text();
     probe = { at: now.toISOString(), status: res.status };
     if (!res.ok) probe.error = body.slice(0, 300);

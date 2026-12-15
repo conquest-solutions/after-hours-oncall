@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { probeHub } from "../src/hub";
+import { hubRangeUrl, probeHub } from "../src/hub";
 import type { Env } from "../src/env";
 
 const mkEnv = () => {
@@ -36,5 +36,12 @@ describe("probeHub", () => {
     expect(posts.length).toBe(1);
     expect(posts[0]).toContain("Hub on-call schedule is now readable");
     expect(JSON.parse(m.get("hub:oncall")!).body).toBe('{"items":[]}');
+  });
+});
+
+describe("hubRangeUrl", () => {
+  it("asks for from/to dates, from first", () => {
+    const u = hubRangeUrl(new Date("2026-12-15T18:00:00Z"));
+    expect(u).toContain("?from=2026-12-08&to=2028-01-19");
   });
 });
