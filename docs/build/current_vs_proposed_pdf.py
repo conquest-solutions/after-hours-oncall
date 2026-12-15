@@ -62,7 +62,8 @@ old_flow = steps([
     "The on-call queue (8005) rings <b>every tech logged in to it</b> for 30 seconds, whether or not they're the "
     "one on call that night.",
     "No answer: the managers queue (8006), then Matt Teli's mobile, but only if the service stays on the line long enough.",
-    "No automatic ticket, and no recording of the on-call legs.",
+    "The service emails in a ticket, but the details are often wrong and it isn't attached to the client in Accelo. "
+    "No recording of the on-call legs.",
 ], RED)
 
 new_flow = steps([
@@ -84,8 +85,8 @@ compare_rows = [
     ["Emergency rate", "Recorded message; silence counted as yes", "Caller must say a clear yes before a transfer"],
     ["Caller on hold", "Hangs up, waits for a call back", "Stays on the line and is transferred live"],
     ["If nobody answers", "Depends on the service's retry timing", "Managers queue, then Slack @channel"],
-    ["Ticket", "No automatic ticket", "Automatic, about 1 minute after the call"],
-    ["Client match", "Manual", "From what the caller says: number, email, name, company"],
+    ["Ticket", "Emailed in by the service; details often wrong", "Automatic, about 1 minute after the call, from what the caller said"],
+    ["Client match", "Never attached to the Accelo contact or company", "Matched to the Accelo contact and company: number, email, name, company"],
     ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
     ["Visibility", "None until someone reports it", "Slack post for every after-hours call; @channel if an emergency goes unanswered"],
     ["Overnight", "Service doesn't call anyone after 10 PM", "No one woken; urgent ticket, Slack, morning callback"],
@@ -174,7 +175,7 @@ story = [
             "the system keeps both on-call techs set to Available.",
             "<b>Nothing falls through.</b> If the tech doesn't answer, the managers queue picks up and Slack gets an "
             "<b>@channel</b>. Calls never end in someone's voicemail box.",
-            "<b>Automatic tickets.</b> Every call becomes an Accelo ticket, matched to the client from what they said, "
+            "<b>Better tickets.</b> Every call becomes an Accelo ticket attached to the client, from what the caller said, "
             "with the callback number, email, problem and a link to the recording.",
             "<b>Clear billing.</b> The caller must clearly accept the after-hours rate before a transfer. A decline is noted "
             "on the ticket and in Slack.",
