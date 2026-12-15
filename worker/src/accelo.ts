@@ -90,6 +90,12 @@ export class Accelo implements AcceloDirectory {
     return this.call<Company[]>("GET", `companies?${q}`);
   }
 
+  /** Health check: the keys work and the placeholder company still exists. */
+  async ping(): Promise<void> {
+    const c = await this.call<{ id: string } | null>("GET", `companies/${this.env.ACCELO_PLACEHOLDER_COMPANY_ID}?_fields=id`);
+    if (!c?.id) throw new Error(`placeholder company ${this.env.ACCELO_PLACEHOLDER_COMPANY_ID} not found`);
+  }
+
   async createIssue(i: NewIssue): Promise<string> {
     const form: Record<string, string> = {
       title: i.title,

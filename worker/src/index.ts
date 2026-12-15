@@ -1,6 +1,7 @@
 import type { Env } from "./env";
 import { sweep } from "./sweep";
 import { postSlack } from "./slack";
+import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
 import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
@@ -21,9 +22,16 @@ export default {
     const missing = missingConfig(env);
     if (missing.length) {
       console.log(JSON.stringify({ event: "not_configured", missing }));
+      if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
+        ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));
+      }
       return;
     }
     ctx.waitUntil(sweep(env).then(() => undefined));
+    // Health checks every 5 minutes.
+    if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
+      ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));
+    }
   },
 
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -116,9 +124,24 @@ export default {
       const all = shifts(entries);
       const years = [...new Set(tabs.map((t) => Number((/\d{4}/.exec(t.name as string) ?? [])[0])).filter(Boolean))];
       const gaps = years.flatMap((y) => uncoveredWeekends(all, y));
-      const saved = { receivedAt: new Date().toISOString(), tabs: tabs.map((t) => t.name), entries, warnings, gaps };
+      const saved = { receivedAt: new Date().toISOString(), tabs: tabs.map((t) => t.name), entries, warnings, gaps, rawTabs: tabs };
       await env.STATE.put("schedule", JSON.stringify(saved));
-      return Response.json({ ok: true, rows: entries.length, warnings, weekendsWithNoRow: gaps.length, onCallNow: shiftAt(all, new Date()) });
+      // The sheet's script also watches the Worker: it emails if the sweep looks stopped.
+      const sweepRaw = await env.STATE.get("health:sweep");
+      const failing = (await env.STATE.list({ prefix: "alert:" })).keys.map((k) => k.name.slice(6)).filter((n) => n !== "slack-down");
+      return Response.json({
+        ok: true, rows: entries.length, warnings, weekendsWithNoRow: gaps.length, onCallNow: shiftAt(all, new Date()),
+        health: { sweepAt: sweepRaw ? JSON.parse(sweepRaw).at : null, failing },
+      });
+    }
+
+    // Run the health checks without posting anything: GET /checks with "Authorization: Bearer <RUN_TOKEN>".
+    if (url.pathname === "/checks" && req.method === "GET") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      const checks = await runChecks(env);
+      return Response.json({ ok: checks.every((c) => c.ok), checks });
     }
 
     // What the Worker has from the sheet: GET /schedule with "Authorization: Bearer <RUN_TOKEN>".
@@ -134,6 +157,7 @@ export default {
       return Response.json({
         ...saved,
         entries: undefined,
+        rawTabs: undefined,
         onCallNow: shiftAt(all, new Date()),
         nextShifts: all.filter((s) => s.date >= today).slice(0, 6),
       });

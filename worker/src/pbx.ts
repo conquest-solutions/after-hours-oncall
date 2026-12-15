@@ -34,6 +34,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Read-only 3CX XAPI client. One token per run; on 401 (the PBX rate-limits
  * token use) it waits, gets a fresh token and retries once.
  */
+export interface RingGroupInfo {
+  Number: string;
+  Name: string;
+  RingStrategy: string;
+  RingTime: number;
+  ForwardNoAnswer: { To: string; Number: string } | null;
+  Members: { Number: string }[];
+}
+
 export class Pbx {
   private token: string | null = null;
   constructor(private env: Env) {}
@@ -60,6 +69,13 @@ export class Pbx {
       $select: "Number,CurrentProfileName,IsRegistered,QueueStatus",
     });
     const body = await this.get<{ value: unknown[] }>(`Users?${q}`);
+    return body.value[0] ?? null;
+  }
+
+  /** A ring group's settings and members (health check for 8010). */
+  async ringGroup(number: string): Promise<RingGroupInfo | null> {
+    const q = `$filter=Number eq '${number}'&$select=Number,Name,RingStrategy,RingTime,ForwardNoAnswer&$expand=Members($select=Number)`;
+    const body = await this.get<{ value: RingGroupInfo[] }>(`RingGroups?${q.replace(/ /g, "%20")}`);
     return body.value[0] ?? null;
   }
 

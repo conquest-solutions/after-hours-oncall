@@ -37,13 +37,42 @@ function pushSchedule() {
     if (sheet) tabs.push({ name: name, values: sheet.getDataRange().getDisplayValues() });
   }
   if (!tabs.length) throw new Error('No tab named ' + year + '.');
-  const res = UrlFetchApp.fetch(WORKER_URL, {
-    method: 'post',
-    contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + token },
-    payload: JSON.stringify({ tabs: tabs }),
-    muteHttpExceptions: true,
-  });
+  let res;
+  try {
+    res = UrlFetchApp.fetch(WORKER_URL, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token },
+      payload: JSON.stringify({ tabs: tabs }),
+      muteHttpExceptions: true,
+    });
+  } catch (e) {
+    watchdog('The after-hours Worker is unreachable: ' + e);
+    throw e;
+  }
   Logger.log(res.getResponseCode() + ' ' + res.getContentText());
-  if (res.getResponseCode() !== 200) throw new Error('Worker said ' + res.getResponseCode() + ': ' + res.getContentText());
+  if (res.getResponseCode() !== 200) {
+    watchdog('The after-hours Worker rejected the schedule: HTTP ' + res.getResponseCode() + ' ' + res.getContentText());
+    throw new Error('Worker said ' + res.getResponseCode() + ': ' + res.getContentText());
+  }
+  // The Worker reports when its ticket sweep last ran (every minute). If that's stale, the Worker's cron has stopped,
+  // and it can't alert Slack about itself, so this script emails instead.
+  const health = JSON.parse(res.getContentText()).health || {};
+  const age = health.sweepAt ? (Date.now() - new Date(health.sweepAt).getTime()) / 60000 : Infinity;
+  if (age > 15) watchdog('The after-hours Worker\'s ticket sweep last ran ' + (isFinite(age) ? Math.round(age) + ' minutes ago' : 'never') + '. After-hours calls are not becoming tickets or Slack alerts.');
+}
+
+/**
+ * Emails ALERT_EMAIL (a script property; set it under Project Settings → Script Properties) at most every 3 hours.
+ * This is the backstop for when the Worker itself is down and can't post to Slack.
+ */
+function watchdog(message) {
+  const props = PropertiesService.getScriptProperties();
+  const to = props.getProperty('ALERT_EMAIL');
+  const last = Number(props.getProperty('WATCHDOG_LAST') || 0);
+  Logger.log('WATCHDOG: ' + message);
+  if (!to || Date.now() - last < 3 * 3600 * 1000) return;
+  MailApp.sendEmail(to, 'After-hours system problem', message +
+    '\n\nCheck: Cloudflare → Workers → after-hours-oncall (Logs, Triggers). This email repeats every 3 hours while it lasts.');
+  props.setProperty('WATCHDOG_LAST', String(Date.now()));
 }

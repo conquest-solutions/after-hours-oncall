@@ -7,6 +7,7 @@ import { matchCaller } from "./match";
 import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
 import { emergencyMessage, postSlack } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
+import { reportEvent, type SweepHealth } from "./health";
 
 export interface SweepResult {
   recordingId: number;
@@ -34,6 +35,7 @@ export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> 
   await env.STATE.put("lock:sweep", now.toISOString(), { expirationTtl: 120 });
 
   const results: SweepResult[] = [];
+  let failure: string | null = null;
   try {
     const pbx = new Pbx(env);
     const accelo = new Accelo(env);
@@ -53,8 +55,24 @@ export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> 
         results.push({ recordingId: rec.Id, action: "error", detail: String(e) });
       }
     }
+  } catch (e) {
+    failure = String(e);
   } finally {
     await env.STATE.delete("lock:sweep");
+  }
+
+  const health: SweepHealth = {
+    at: now.toISOString(),
+    ok: failure === null,
+    ...(failure ? { error: failure } : {}),
+    failed: results.filter((r) => r.action === "error").map((r) => ({ recordingId: r.recordingId, detail: r.detail.slice(0, 200) })),
+  };
+  await env.STATE.put("health:sweep", JSON.stringify(health));
+  // The AI agent didn't start (3CX AI or OpenAI problem): the caller got the old after-hours menu.
+  for (const r of results) {
+    if (!dry && r.action === "skipped" && r.detail.startsWith("agent didn't start")) {
+      await reportEvent(env, `The AI agent didn't start on a call (recording ${r.recordingId}); the caller got the old after-hours menu (8007). Check the 3CX AI agent and its OpenAI key.`);
+    }
   }
 
   for (const r of results) console.log(JSON.stringify({ job: "ticket-sweep", dry, ...r }));
@@ -183,6 +201,7 @@ async function handle(
     await postSlack(env.SLACK_WEBHOOK_URL, alert(ticketId));
   } catch (e) {
     detail += ` (Slack alert failed: ${String(e)})`;
+    await reportEvent(env, `Couldn't post the Slack alert for ticket #${ticketId}: ${String(e)}`);
   }
   return { recordingId: rec.Id, action: "created", detail, ticketId };
 }

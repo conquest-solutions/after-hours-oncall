@@ -12,6 +12,10 @@ Instead the sheet sends its schedule to the Worker with a small Apps Script (`ap
    name `SCHEDULE_TOKEN`, value = the token. Save. (Don't accept the "update Wrangler config" prompt.)
 5. Back in Apps Script, pick **pushSchedule** → **Run**. The log should show `200` and `"ok":true` with the row count.
 
+6. Watchdog email: Apps Script → **Project Settings → Script Properties → Add**: `ALERT_EMAIL` = who gets an email if the
+   Worker itself goes down (it can't alert Slack about itself). Then **Run → pushSchedule** once more: Google asks to
+   allow sending email.
+
 After that the sheet sends itself on every change and hourly. The token lives in the script's properties
 (Project Settings → Script Properties), not in the sheet.
 
