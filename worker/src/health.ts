@@ -6,7 +6,7 @@
 import { Accelo } from "./accelo";
 import type { Env } from "./env";
 import { Pbx } from "./pbx";
-import { easternNow, parseTab, shifts, type ScheduleEntry } from "./schedule";
+import { easternNow, shifts, type ScheduleEntry } from "./schedule";
 import { esc, postSlack } from "./slack";
 import { liveMode, promptModeAt, type PromptMode } from "./overnight";
 import { savedShifts } from "./shiftNotice";
@@ -19,8 +19,8 @@ export interface Check {
 }
 
 const REMIND_MS = 2 * 3600_000;
-/** The sheet pushes on every change and hourly; allow a missed hour. */
-export const SHEET_STALE_MS = 3 * 3600_000;
+/** The Worker reads the Hub every 10 minutes; a copy older than this means the reads are failing. */
+export const SCHEDULE_STALE_MS = 2 * 3600_000;
 /** The sweep runs every minute. */
 export const SWEEP_STALE_MS = 10 * 60_000;
 
@@ -34,57 +34,48 @@ export interface SweepHealth {
   failed: { recordingId: number; detail: string }[];
 }
 
-/** Checks on the saved schedule. Pure, so it's testable. */
+/** Checks on the saved schedule. Pure, so it's testable. Nothing about future shifts: only today's. */
 export function scheduleChecks(
-  saved: { receivedAt: string; tabs: string[]; entries: ScheduleEntry[]; warnings: string[] } | null,
+  saved: { receivedAt: string; source?: string; entries: ScheduleEntry[]; warnings: string[] } | null,
   now: Date,
+  probe: { status: number; error?: string } | null = null,
 ): Check[] {
-  if (!saved) {
-    return [{ name: "sheet", ok: false, detail: "The Worker has never received the on-call schedule.", fix: "Run pushSchedule in the sheet's Apps Script." }];
+  const why = probe?.error ? ` Last Hub reply: HTTP ${probe.status} ${probe.error.slice(0, 120)}` : "";
+  if (!saved || saved.source !== "hub") {
+    return [{ name: "hub", ok: false, detail: `The Worker hasn't read the on-call schedule from the Hub yet.${why}`, fix: "Check the HUB_API_KEY secret and the key's permissions in the Hub." }];
   }
   const out: Check[] = [];
   const age = now.getTime() - new Date(saved.receivedAt).getTime();
   out.push({
-    name: "sheet",
-    ok: age <= SHEET_STALE_MS,
-    detail: age <= SHEET_STALE_MS
-      ? "The sheet is sending the schedule."
-      : `The sheet hasn't sent the schedule for ${Math.round(age / 3600_000)} hours (last ${saved.receivedAt}).`,
-    fix: "Open the sheet's Apps Script: check Triggers and the Executions log, then run pushSchedule.",
+    name: "hub",
+    ok: age <= SCHEDULE_STALE_MS,
+    detail: age <= SCHEDULE_STALE_MS
+      ? "The Worker is reading the on-call schedule from the Hub."
+      : `The Worker hasn't read the Hub for ${Math.round(age / 3600_000)} hours (last ${saved.receivedAt}); using that copy.${why}`,
+    fix: "Check the HUB_API_KEY secret and the key's permissions in the Hub.",
   });
-  out.push({
-    name: "sheet-rows",
-    ok: saved.warnings.length === 0,
-    detail: saved.warnings.length ? `The schedule has problems: ${saved.warnings.slice(0, 5).join("; ")}` : "Every row reads.",
-    fix: "Fix those rows in the sheet (one x per group, dates in column A).",
-  });
-  // Every Saturday in the next 14 days needs a row with a help desk tech.
+  // Day-of only: today's shift needs a help desk tech. Fri covers that weekend's Friday evening
+  // (it rides on Saturday's row); Sat/Sun and any day with its own row (holidays) are checked as themselves.
   const all = shifts(saved.entries);
   const today = easternNow(now).date;
-  const missing: string[] = [];
-  for (let i = 0; i <= 14; i++) {
-    const d = new Date(`${today}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + i);
-    if (d.getUTCDay() !== 6) continue;
-    const date = d.toISOString().slice(0, 10);
-    const s = all.find((x) => x.date === date);
-    if (!s || !s.ext) missing.push(date);
+  const d = new Date(`${today}T12:00:00Z`);
+  const dow = d.getUTCDay();
+  const own = all.find((x) => x.date === today);
+  let checkDate: string | null = null;
+  if (own) checkDate = today;
+  else if (dow === 0 || dow === 6) checkDate = today;
+  else if (dow === 5) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    checkDate = d.toISOString().slice(0, 10);
   }
-  out.push({
-    name: "sheet-upcoming",
-    ok: missing.length === 0,
-    detail: missing.length ? `No help desk tech on call for the weekend of ${missing.join(", ")}.` : "The next two weekends are covered.",
-    fix: "Add the row (or the x) in the sheet. Without it, emergencies go straight to the managers queue.",
-  });
-  // From Dec 1, next year's tab must exist.
-  const [y, m] = today.split("-").map(Number);
-  if (m === 12) {
-    const has = saved.tabs.includes(String(y + 1));
+  if (checkDate) {
+    const s = all.find((x) => x.date === checkDate);
+    const ok = !!s?.ext;
     out.push({
-      name: "sheet-next-year",
-      ok: has,
-      detail: has ? `The ${y + 1} tab is there.` : `The sheet has no ${y + 1} tab. The schedule runs out on Dec 31.`,
-      fix: `Add a tab named ${y + 1} with the same layout.`,
+      name: "schedule-today",
+      ok,
+      detail: ok ? `Today's on-call shift has a help desk tech (${s!.tech ?? s!.ext}).` : "Nobody (no help desk tech) is on call in the Hub for today's shift.",
+      fix: "Add today's on-call shift in the Hub (Field → On-call). Without it, emergencies go straight to the managers queue.",
     });
   }
   return out;
@@ -118,7 +109,7 @@ export function sweepCheck(h: SweepHealth | null, now: Date): Check[] {
 
 const REQUIRED: (keyof Env)[] = [
   "PBX_CLIENT_ID", "PBX_CLIENT_SECRET", "ACCELO_DEPLOYMENT", "ACCELO_CLIENT_ID", "ACCELO_CLIENT_SECRET",
-  "SLACK_WEBHOOK_URL", "SCHEDULE_TOKEN", "RUN_TOKEN",
+  "SLACK_WEBHOOK_URL", "HUB_API_KEY", "RUN_TOKEN",
 ];
 
 const MODE_WORDS: Record<PromptMode, string> = {
@@ -204,19 +195,8 @@ export async function runChecks(env: Env, now = new Date()): Promise<Check[]> {
 
   const rawSched = await env.STATE.get("schedule");
   const saved = rawSched ? JSON.parse(rawSched) : null;
-  // Re-read with today's parser, so a parser change applies without waiting for the next push.
-  if (saved?.rawTabs) {
-    const entries: ScheduleEntry[] = [];
-    const warnings: string[] = [];
-    for (const t of saved.rawTabs as { name: string; values: unknown[][] }[]) {
-      const p = parseTab(t.name, t.values);
-      entries.push(...p.entries);
-      warnings.push(...p.warnings);
-    }
-    saved.entries = entries;
-    saved.warnings = warnings;
-  }
-  checks.push(...scheduleChecks(saved, now));
+  const rawProbe = await env.STATE.get("hub:probe");
+  checks.push(...scheduleChecks(saved, now, rawProbe ? JSON.parse(rawProbe) : null));
 
   const rawSweep = await env.STATE.get("health:sweep");
   checks.push(...sweepCheck(rawSweep ? JSON.parse(rawSweep) : null, now));

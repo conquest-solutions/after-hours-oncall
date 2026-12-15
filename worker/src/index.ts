@@ -4,10 +4,10 @@ import { postSlack } from "./slack";
 import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
 import { shiftStartNotice, shiftStartTest } from "./shiftNotice";
-import { probeHub } from "./hub";
+import { syncHub } from "./hub";
 import { applyPromptMode, morningReminder } from "./overnight";
 import { savedShifts } from "./shiftNotice";
-import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
+import { shiftAt, shifts, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
 export function missingConfig(env: Env): string[] {
@@ -36,9 +36,9 @@ export default {
     ctx.waitUntil(savedShifts(env).then((s) => applyPromptMode(env, s)).then(() => undefined, (e) => console.log(JSON.stringify({ event: "prompt_swap_error", error: String(e) }))));
     ctx.waitUntil(morningReminder(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "morning_reminder_error", error: String(e) }))));
     ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));
-    // Hourly: can the Worker read the Hub on-call schedule yet?
-    if (new Date(_event.scheduledTime).getUTCMinutes() === 7) {
-      ctx.waitUntil(probeHub(env).then(() => undefined, () => undefined));
+    // Every 10 minutes: read the on-call schedule from the Hub (a failed read keeps the last good copy).
+    if (new Date(_event.scheduledTime).getUTCMinutes() % 10 === 3) {
+      ctx.waitUntil(syncHub(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "hub_sync_error", error: String(e) }))));
     }
     // Health checks every 5 minutes.
     if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
@@ -111,40 +111,17 @@ export default {
       });
       return Response.json({ ok: true });
     }
-    // The sheet's Apps Script sends its tabs here: {"tabs":[{"name":"2026","values":[[...],...]}]}.
+    // The Google Sheet is retired: the schedule comes from the Hub. Tell its old script plainly.
     if (url.pathname === "/schedule" && req.method === "POST") {
-      if (!env.SCHEDULE_TOKEN || req.headers.get("authorization") !== `Bearer ${env.SCHEDULE_TOKEN}`) {
+      return Response.json({ ok: false, error: "The on-call schedule now comes from the Conquest Hub; the sheet is no longer read." }, { status: 410 });
+    }
+
+    // Read the Hub now (instead of waiting up to 10 minutes): POST /schedule/sync with the RUN_TOKEN.
+    if (url.pathname === "/schedule/sync" && req.method === "POST") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
         return new Response("unauthorized", { status: 401 });
       }
-      if (Number(req.headers.get("content-length") ?? 0) > 500_000) return new Response("too large", { status: 413 });
-      let body: { tabs?: { name?: unknown; values?: unknown }[] };
-      try {
-        body = await req.json();
-      } catch {
-        return Response.json({ ok: false, error: "body is not JSON" }, { status: 400 });
-      }
-      const tabs = (body.tabs ?? []).filter((t) => typeof t.name === "string" && Array.isArray(t.values));
-      if (!tabs.length) return Response.json({ ok: false, error: "no tabs" }, { status: 400 });
-      const entries: ScheduleEntry[] = [];
-      const warnings: string[] = [];
-      for (const t of tabs) {
-        const p = parseTab(t.name as string, t.values as unknown[][]);
-        entries.push(...p.entries);
-        warnings.push(...p.warnings);
-      }
-      if (!entries.length) return Response.json({ ok: false, error: "no rows could be read", warnings }, { status: 422 });
-      const all = shifts(entries);
-      const years = [...new Set(tabs.map((t) => Number((/\d{4}/.exec(t.name as string) ?? [])[0])).filter(Boolean))];
-      const gaps = years.flatMap((y) => uncoveredWeekends(all, y));
-      const saved = { receivedAt: new Date().toISOString(), tabs: tabs.map((t) => t.name), entries, warnings, gaps, rawTabs: tabs };
-      await env.STATE.put("schedule", JSON.stringify(saved));
-      // The sheet's script also watches the Worker: it emails if the sweep looks stopped.
-      const sweepRaw = await env.STATE.get("health:sweep");
-      const failing = (await env.STATE.list({ prefix: "alert:" })).keys.map((k) => k.name.slice(6)).filter((n) => n !== "slack-down");
-      return Response.json({
-        ok: true, rows: entries.length, warnings, weekendsWithNoRow: gaps.length, onCallNow: shiftAt(all, new Date()),
-        health: { sweepAt: sweepRaw ? JSON.parse(sweepRaw).at : null, failing },
-      });
+      return Response.json({ ok: true, hub: await syncHub(env) });
     }
 
     // Run the health checks without posting anything: GET /checks with "Authorization: Bearer <RUN_TOKEN>".
@@ -168,13 +145,13 @@ export default {
       return Response.json({ ok: checks.every((c) => c.ok), checks });
     }
 
-    // What the Worker has from the sheet: GET /schedule with "Authorization: Bearer <RUN_TOKEN>".
+    // What the Worker has from the Hub: GET /schedule with "Authorization: Bearer <RUN_TOKEN>".
     if (url.pathname === "/schedule" && req.method === "GET") {
       if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
         return new Response("unauthorized", { status: 401 });
       }
       const raw = await env.STATE.get("schedule");
-      if (!raw) return Response.json({ ok: false, error: "nothing received from the sheet yet" }, { status: 404 });
+      if (!raw) return Response.json({ ok: false, error: "nothing read from the Hub yet" }, { status: 404 });
       const saved = JSON.parse(raw) as { entries: ScheduleEntry[] } & Record<string, unknown>;
       const all = shifts(saved.entries);
       const today = new Date().toISOString().slice(0, 10);
@@ -182,6 +159,8 @@ export default {
         ...saved,
         entries: undefined,
         rawTabs: undefined,
+        gaps: undefined,
+        tabs: undefined,
         onCallNow: shiftAt(all, new Date()),
         nextShifts: all.filter((s) => s.date >= today).slice(0, 6),
         hub: JSON.parse((await env.STATE.get("hub:probe")) ?? "null"),

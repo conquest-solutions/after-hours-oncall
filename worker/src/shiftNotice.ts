@@ -1,7 +1,7 @@
 import type { Env } from "./env";
 import { Pbx, type RingGroupInfo } from "./pbx";
 import { postSlack } from "./slack";
-import { parseTab, shiftMembers, shifts, stretchAt, stretches, type ScheduleEntry, type Shift, type Stretch } from "./schedule";
+import { shiftMembers, shifts, stretchAt, stretches, type ScheduleEntry, type Shift, type Stretch } from "./schedule";
 
 const RING_GROUP = "8010";
 
@@ -33,7 +33,7 @@ export function shiftStartMessage(
   };
   const lines = [
     `:phone: *On-call started* (${span(s)}, ${s.label.trim()})`,
-    `*Help desk:* ${s.tech ? `${cap(s.tech)} (${s.ext})` : "_nobody on the sheet_"}`,
+    `*Help desk:* ${s.tech ? `${cap(s.tech)} (${s.ext})` : "_nobody in the Hub_"}`,
     `*Field:* ${s.fieldTech ? `${cap(s.fieldTech)} (${s.fieldExt})` : "_none (Open)_"}`,
   ];
   if (!rg) {
@@ -43,7 +43,7 @@ export function shiftStartMessage(
     lines.push(`*Ring group ${RING_GROUP} now rings:* ${names}`);
   }
   if (!want.length) {
-    lines.push(":warning: The sheet has nobody for this shift: calls go straight to the managers queue (8006).");
+    lines.push(":warning: The Hub has nobody for this shift: calls go straight to the managers queue (8006).");
     return lines.join("\n");
   }
 
@@ -71,17 +71,14 @@ export function shiftStartMessage(
   return lines.join("\n");
 }
 
-/** Today's shifts from the saved sheet, re-parsed so parser fixes apply at once. */
+/** All shifts from the saved Hub schedule. */
 export async function savedShifts(env: Env): Promise<Shift[]> {
   const raw = await env.STATE.get("schedule");
   if (!raw) return [];
   const saved = JSON.parse(raw);
-  let entries: ScheduleEntry[] = saved.entries ?? [];
-  if (saved.rawTabs) {
-    entries = [];
-    for (const t of saved.rawTabs as { name: string; values: unknown[][] }[]) entries.push(...parseTab(t.name, t.values).entries);
-  }
-  return shifts(entries);
+  // Ignore the retired sheet's copy (it has rawTabs) until the first Hub read replaces it.
+  if (saved.source !== "hub") return [];
+  return shifts((saved.entries ?? []) as ScheduleEntry[]);
 }
 
 export const savedStretches = async (env: Env): Promise<Stretch[]> => stretches(await savedShifts(env));
@@ -120,7 +117,7 @@ export async function shiftStartTest(env: Env, now = new Date()): Promise<string
   if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
   const today = new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
   const s = (await savedStretches(env)).find((x) => x.endDate >= today);
-  if (!s) throw new Error("no upcoming shift on the sheet");
+  if (!s) throw new Error("no upcoming shift in the Hub schedule");
   let rg: RingGroupInfo | null = null;
   let err: string | undefined;
   try {

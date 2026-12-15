@@ -16,11 +16,11 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] "Someone is hurt": goes to the emergency questions, no 911 talk, no arguing.
 - [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
 
-## 3. On-call sync (Worker reads the Google Sheet)
-- [x] The sheet pushes its schedule to the Worker with Apps Script (the shared drive blocks outside sharing). See `docs/sheet/README.md`.
-- [x] Apps Script installed and `SCHEDULE_TOKEN` set (2026-12-15); the Worker has the 2026 schedule.
-- [ ] Add the 2027 tab to the sheet before Dec 27 (New Year's Day onward has no schedule yet).
-- [x] Parse the year tabs: 47 rows of 2026 read with no warnings; Friday 5–10 PM and holidays handled (`worker/src/schedule.ts`).
+## 3. On-call sync (Worker reads the Conquest Hub)
+- [x] 2026-12-15: the schedule comes from the Hub (hub.csatlanta.com/field/on-call), read every 10 min (`worker/src/hub.ts`).
+      The Google Sheet and its Apps Script are retired; POST /schedule now answers 410. Friday 5–10 PM and holidays handled.
+- [ ] 2027 shifts need adding in the Hub (none yet). Only warned about on the day, by design.
+- [ ] Remove the sheet's Apps Script trigger (it now gets 410) and the SCHEDULE_TOKEN Worker secret.
 - [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 60 s (raised from 30 s on 2026-12-15), no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
@@ -35,13 +35,8 @@ is live (every minute). Real after-hours calls still go to the answering service
       Now: look-only. The shift-start Slack note lists what the sync would change; nothing in 3CX changes until approved.
 
 ## 4. Decisions still open
-- [ ] **Schedule source moving to the Conquest Hub** (hub.csatlanta.com/field/on-call; decided 2026-12-15). The Google Sheet stays the
-      source until the switch is built. Blocked: the Hub's Field Service API refuses API keys ("needs a signed-in staff member");
-      Tom is updating permissions. The Worker has secret HUB_API_KEY and checks hourly (minute 7); the first time it can read
-      GET /api/v1/field-service/schedule/on-call it saves the response (KV hub:oncall) and posts one Slack note. Then: write the
-      Hub parser, switch the source, point the sheet health checks at the Hub, retire the Apps Script. Rotate HUB_API_KEY
-      (it was pasted in chat).
-- [x] Health monitor: checks every 5 min (keys, ring group, sheet, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails; Apps Script email watchdog.
+- [ ] Rotate HUB_API_KEY (it was pasted in chat): new key straight into Cloudflare, then `POST /schedule/sync` to check.
+- [x] Health monitor: checks every 5 min (keys, ring group, Hub schedule, today's shift, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails.
 - [x] Slack note at each shift start: who's on call and who ring group 8010 actually rings (flags a mismatch until the sync is built).
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
 - [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
@@ -50,7 +45,6 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 10 PM / 8 AM ET; "overnight emergency"
       outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.
 - [ ] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
-- [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?
 - [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only

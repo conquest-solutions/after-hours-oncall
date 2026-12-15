@@ -34,7 +34,7 @@ export const MODES: Record<PromptMode, { prompt: string; first: string; interrup
 const addDay = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const dow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
-/** Is the morning of `date` off (Sat, Sun, or a holiday on the sheet: a day shift starting at 8 AM)? */
+/** Is the morning of `date` off (Sat, Sun, or a holiday in the schedule: a day shift starting at 8 AM)? */
 export function morningOff(date: string, shifts: Shift[]): boolean {
   const d = dow(date);
   if (d === 0 || d === 6) return true;

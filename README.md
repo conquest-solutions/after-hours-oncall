@@ -10,7 +10,7 @@ Replaces Conquest Solutions' outside answering service with a 3CX AI agent, dire
 2. Non-emergency → details read back → **Accelo ticket** (Help Desk, Medium).
 3. Emergency + clear yes to the after-hours rate → ext 5000 → **on-call tech's mobile** (weekends/holidays) → managers' queue 8006.
    → **Accelo ticket** (Emergency Service, Urgent). If nobody answers, the Worker keeps paging by SMS and voice until someone acknowledges.
-4. A **Cloudflare Worker** reads the on-call schedule (Google Sheet), sets ext 5000's forwarding, keeps the on-call tech's status Available,
+4. A **Cloudflare Worker** reads the on-call schedule (Conquest Hub, hub.csatlanta.com/field/on-call), sets ext 5000's forwarding, keeps the on-call tech's status Available,
    matches callers in Accelo and creates the tickets.
 
 ## Docs
@@ -25,7 +25,6 @@ Replaces Conquest Solutions' outside answering service with a 3CX AI agent, dire
 ## Planned layout
 ```
 worker/          Cloudflare Worker (TypeScript, wrangler). Cron: on-call sync, ticket sweep, paging. Dry run by default.
-sheet/           On-call Sheet template (OnCall, Holidays, Settings)
 docs/            Design and runbooks
 ```
 

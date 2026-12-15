@@ -4,39 +4,42 @@ import type { Env } from "../src/env";
 import type { ScheduleEntry } from "../src/schedule";
 
 const NOW = new Date("2026-12-15T17:00:00Z"); // Tue Dec 15, noon ET
+const SAT = new Date("2026-12-19T17:00:00Z"); // Sat Dec 19, noon ET
+const FRI = new Date("2026-12-18T17:00:00Z"); // Fri Dec 18, noon ET
 const entry = (label: string, dates: string[], ext: string | null): ScheduleEntry => ({
   label, dates, tech: ext ? "Tim" : null, ext, fieldTech: null, fieldExt: null,
 });
 const saved = (over: Record<string, unknown> = {}) => ({
   receivedAt: "2026-12-15T16:30:00Z",
-  tabs: ["2026", "2027"],
+  source: "hub",
   warnings: [],
-  entries: [entry("Dec 19-20", ["2026-12-19", "2026-12-20"], "3001"), entry("Dec 26-27", ["2026-12-26", "2026-12-27"], "3006")],
+  entries: [entry("Weekend", ["2026-12-19", "2026-12-20"], "3001"), entry("Weekend", ["2026-12-26", "2026-12-27"], "3006")],
   ...over,
 });
-const byName = (cs: Check[], n: string) => cs.find((c) => c.name === n)!;
+const byName = (cs: Check[], n: string) => cs.find((c) => c.name === n);
 
 describe("schedule checks", () => {
-  it("all good", () => {
-    expect(scheduleChecks(saved(), NOW).every((c) => c.ok)).toBe(true);
+  it("all good, and nothing about future shifts on a weekday", () => {
+    const cs = scheduleChecks(saved(), NOW);
+    expect(cs.every((c) => c.ok)).toBe(true);
+    expect(byName(cs, "schedule-today")).toBeUndefined();
   });
-  it("never received", () => {
-    expect(scheduleChecks(null, NOW)[0]).toMatchObject({ name: "sheet", ok: false });
+  it("never read from the Hub (or only the old sheet copy)", () => {
+    expect(scheduleChecks(null, NOW)[0]).toMatchObject({ name: "hub", ok: false });
+    expect(scheduleChecks({ ...saved(), source: undefined }, NOW, { status: 403, error: "nope" })[0].detail).toContain("HTTP 403 nope");
   });
-  it("stale after 3 hours", () => {
-    expect(byName(scheduleChecks(saved({ receivedAt: "2026-12-15T12:00:00Z" }), NOW), "sheet").ok).toBe(false);
+  it("stale after 2 hours", () => {
+    expect(byName(scheduleChecks(saved({ receivedAt: "2026-12-15T14:00:00Z" }), NOW), "hub")!.ok).toBe(false);
   });
-  it("an upcoming weekend with no tech", () => {
-    const c = byName(scheduleChecks(saved({ entries: [entry("Dec 19-20", ["2026-12-19", "2026-12-20"], null)] }), NOW), "sheet-upcoming");
-    expect(c.ok).toBe(false);
-    expect(c.detail).toContain("2026-12-19");
-    expect(c.detail).toContain("2026-12-26");
+  it("an empty weekend is flagged only on the day (Friday for the Friday evening)", () => {
+    const empty = saved({ entries: [entry("Weekend", ["2026-12-19", "2026-12-20"], null)] });
+    expect(byName(scheduleChecks({ ...empty, receivedAt: NOW.toISOString() }, NOW), "schedule-today")).toBeUndefined();
+    expect(byName(scheduleChecks({ ...empty, receivedAt: FRI.toISOString() }, FRI), "schedule-today")!.ok).toBe(false);
+    expect(byName(scheduleChecks({ ...empty, receivedAt: SAT.toISOString() }, SAT), "schedule-today")!.ok).toBe(false);
+    expect(byName(scheduleChecks(saved({ receivedAt: SAT.toISOString() }), SAT), "schedule-today")!.ok).toBe(true);
   });
-  it("December needs next year's tab", () => {
-    expect(byName(scheduleChecks(saved({ tabs: ["2026"] }), NOW), "sheet-next-year").ok).toBe(false);
-  });
-  it("row warnings", () => {
-    expect(byName(scheduleChecks(saved({ warnings: ['"Dec 19-20": no tech marked'] }), NOW), "sheet-rows").ok).toBe(false);
+  it("a weekend with no shift at all is flagged on the day", () => {
+    expect(byName(scheduleChecks(saved({ entries: [], receivedAt: SAT.toISOString() }), SAT), "schedule-today")!.ok).toBe(false);
   });
 });
 

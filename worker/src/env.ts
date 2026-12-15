@@ -20,9 +20,7 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   SLACK_WEBHOOK_URL: string; // incoming webhook for the on-call channel (secret)
   RUN_TOKEN: string;
-  /** Shared with the sheet's Apps Script, which sends the on-call schedule to POST /schedule (secret). */
-  SCHEDULE_TOKEN?: string;
-  /** Conquest Hub API key (X-API-Key), for reading the on-call schedule once the Hub allows it. */
+  /** Conquest Hub API key (X-API-Key): the Worker reads the on-call schedule with it. */
   HUB_API_KEY?: string;
   /** "off" stops the 10 PM / 8 AM swap of the AI agent's prompt (overnight mode). */
   PROMPT_SWAP?: string;

@@ -12,7 +12,7 @@ Replaces the outside answering service (770-578-5011).
 | Ext **5000** "Answering Service" (rename "On-Call Technician" at cutover) | 3CX | Hand-off point. Forwards to ring group "On-Call" (weekend/holiday shift) or 8006 (weeknight), set by the Worker |
 | Ring group **8010 "On-Call"** (created 2026-12-14, Id 291) | 3CX | Two members, set by the Worker: the on-call help desk tech and the on-call field tech (decided 2026-12-15), both ringing at once on their 3CX apps. 60 s, no answer → 8006. Never a member's voicemail |
 | Queue **8006** On-Call Management | 3CX | **As configured today**: Hunt Matt Teli 1200 → Ben Johnson 2000 → Matt Retter 2002 → Rose Retter 1000, 25 s each, max wait 85 s, then Matt Teli's mobile |
-| **Google Sheet** "On-call schedule" (moving to the Conquest Hub on-call schedule, hub.csatlanta.com/field/on-call, once its API allows the Worker to read it) (existing; one tab per year, e.g. `2026`) | Google | Source of truth. Rows = weekends/holidays ("Jan 3-4", "Memorial Day - May 25"); an x in a tech column (Joe W, Tim, Charles, Patrick, Tom, Dylan) = the on-call tech. The left-hand group is the field techs (Peter 1007, Jeremiah 1004, Lou 1005, Julian 1010, Brandon 1012, Armando 1002 from 2027 (column C, "Open" on the 2026 tab = none). Both the help desk tech and the field tech on call are rung |
+| **Conquest Hub on-call schedule** (hub.csatlanta.com/field/on-call; replaced the Google Sheet 2026-12-15) | Hub | Source of truth. Each shift (Weekend, holidays) has a start/end date and two people: the help desk tech and the field tech. The Worker reads it every 10 min with an API key (HUB_API_KEY) and maps names to extensions by first name (help desk: Joe W 3002, Tim 3003, Charles 3004, Patrick 3006, Tom/Thomas 3001, Dylan 3007; field: Peter 1007, Jeremiah 1004, Lou 1005, Julian 1010, Brandon 1012, Armando 1002). Both are rung |
 | **Cloudflare Worker** `after-hours` | Cloudflare | Cron: on-call sync and status check, ticket sweep, paging for unanswered emergencies |
 | **Accelo API** | Accelo | Tickets under the matched contact and company |
 | **Telnyx API** | Telnyx | SMS and voice paging |
@@ -56,14 +56,14 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 ## Worker logic (one Worker, cron every minute, dry run by default)
 
 ### 1. On-call sync and status check
-- Reads the existing "On-call schedule" Sheet (current year's tab): Google service account (Viewer).
-  Parses the row labels into dates; the tech column with an x is on call. Techs only (decided 2026-12-14).
+- Reads the Hub on-call schedule every 10 minutes (GET /api/v1/field-service/schedule/on-call?from=&to=, a week back to
+  ~13 months ahead) and saves it; a failed read keeps the last good copy. Techs only (decided 2026-12-14).
 - **Shift hours (draft, Joe to confirm):** Friday 5–10 PM (the tech from the following weekend's row);
   Saturday, Sunday and holidays 8 AM–10 PM. Outside those: weeknights 5–10 PM → 8006; 10 PM–8 AM → quiet hours.
 - On a shift change it sets the **"On-Call" ring group** member to the tech's extension and points ext 5000 at it;
   off shift, ext 5000 → 8006. No mobile numbers are used (techs answer in the 3CX app).
-- A weekend with no row in the Sheet (e.g. the 2026 tab skips Jun 8–Aug 21, a mistake to be filled in): use 8006 and
-  post a Slack warning.
+- A weekend or holiday with nobody in the Hub: calls go to 8006. Warned about on the day only (decided 2026-12-15):
+  the "schedule-today" health check (Fri–Sun and holidays) and the shift-start Slack note. No advance warnings.
 - **Status check** at shift start, then every 5 min during live hours: if the on-call tech's 3CX status isn't **Available**, the Worker
   sets it to Available, saves the previous status, and texts the tech. It restores the previous status at shift end.
 - Messages the tech at shift start. Alerts the managers if the next 48 h have no one scheduled or a sync fails.
@@ -115,7 +115,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 ## Access the Worker needs (Worker secrets only, never in the repo)
 - **3CX API client**, System Owner. The PBX admin whitelist caps tokens from non-whitelisted IPs at Receptionist
   (see `3cx-current-config.md`). Cloudflare's IPv4 ranges are already whitelisted; **add Cloudflare's IPv6 ranges** too.
-- Google service account (Sheet viewer)
+- Conquest Hub API key (HUB_API_KEY, reads the on-call schedule)
 - Accelo API service application
 - Telnyx API key + messaging number
 - LLM API key (extraction)
@@ -143,13 +143,13 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Create the Accelo placeholder company "After-Hours – Unmatched Caller".
 - [ ] Confirm shift hours (draft: Fri 5–10 PM; Sat/Sun/holidays 8 AM–10 PM) and quiet hours 10 PM–8 AM.
 - [ ] Fill in the missing 2026 rows (Jun 8–Aug 21).
-- [x] Tech rotation and paired field tech come from the sheet (help desk + field tech both ring, 2026-12-15).
+- [x] Tech rotation and paired field tech come from the Hub (help desk + field tech both ring, 2026-12-15).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
 
 ## On-call readiness check (and fix)
 
 Requested 2026-12-14. **Only during an on-call shift** (Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM). Outside shifts the Worker
-doesn't look. Every minute during a shift, the Worker reads both on-call techs' extensions (help desk and field, from the sheet) through the XAPI:
+doesn't look. Every minute during a shift, the Worker reads both on-call techs' extensions (help desk and field, from the Hub) through the XAPI:
 
 | Check | XAPI field | Must be | If not, the Worker |
 |---|---|---|---|

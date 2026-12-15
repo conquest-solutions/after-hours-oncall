@@ -1,31 +1,27 @@
 /**
- * The on-call schedule from the Google Sheet (one tab per year, e.g. "2026").
- * The sheet pushes its tabs to POST /schedule (Apps Script); the Worker never reads Google itself.
- *
- * Layout: column A is a label ("Jan 3-4", "Memorial Day - May 25", "Thanksgiving - Nov 26-27").
- * Row 1 has the names: the field techs, a blank column, then the help desk techs. An "x" in each group marks
- * who's on call for that row. Both are rung (ring group 8010). "Open" in the field group means no field tech.
+ * The on-call schedule. It comes from the Conquest Hub (see hub.ts); the Google Sheet is retired.
+ * Each Hub shift lists two people: the help desk tech and the field tech. Both are rung (ring group 8010).
+ * Who is which comes from the extension maps below (help desk 3xxx, field 1xxx), matched on first name.
  */
 
-/** Field tech column names (left-hand group) → 3CX extension. "Open" = no field tech that row. */
+/** Field techs (first name, lower case) → 3CX extension. */
 export const FIELD_EXT: Record<string, string | null> = {
   peter: "1007",
-  open: null,
-  armondo: "1002", // Armando Lopez; spelled "Armondo" on the sheet, starts 2027
-  armando: "1002",
+  armando: "1002", // Armando Lopez, starts 2027
   jeremiah: "1004",
   lou: "1005",
   julian: "1010",
   brandon: "1012",
 };
 
-/** Help desk tech column names (right-hand group) → 3CX extension. Matched case-insensitively on the first word. */
+/** Help desk techs (first name, lower case; "joe w" for Joe W) → 3CX extension. */
 export const TECH_EXT: Record<string, string> = {
   "joe w": "3002",
   tim: "3003",
   charles: "3004",
   patrick: "3006",
   tom: "3001",
+  thomas: "3001", // Thomas Rowlinson in the Hub
   dylan: "3007",
 };
 
@@ -40,98 +36,15 @@ export const SHIFT = {
 export interface ScheduleEntry {
   label: string;
   dates: string[]; // YYYY-MM-DD, the days the row covers
-  tech: string | null; // help desk tech (column name)
+  tech: string | null; // help desk tech (name)
   ext: string | null;
-  fieldTech: string | null; // field tech (column name); null when "Open" or unmarked
+  fieldTech: string | null; // field tech (name); null when none
   fieldExt: string | null;
-}
-
-export interface ParsedSchedule {
-  entries: ScheduleEntry[];
-  warnings: string[];
-}
-
-const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
-};
-const MONTH_RE = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
-
-/** "Jan 31-Feb 1" → ["2026-01-31", "2026-02-01"]; "New Years Day" → ["2026-01-01"]. */
-export function labelDates(label: string, year: number): string[] {
-  const s = label.toLowerCase();
-  if (/new\s*year/.test(s) && !new RegExp(MONTH_RE).test(s)) return [ymd(year, 1, 1)];
-  const m = new RegExp(`${MONTH_RE}\\s*(\\d{1,2})(?:\\s*-\\s*(?:${MONTH_RE}\\s*)?(\\d{1,2}))?`).exec(s);
-  if (!m) return [];
-  const m1 = MONTHS[m[1]];
-  const d1 = Number(m[2]);
-  const m2 = m[3] ? MONTHS[m[3]] : m1;
-  const d2 = m[4] ? Number(m[4]) : d1;
-  const out: string[] = [];
-  const start = Date.UTC(year, m1 - 1, d1);
-  const end = Date.UTC(year, m2 - 1, d2);
-  if (end < start || end - start > 6 * 86_400_000) return [];
-  for (let t = start; t <= end; t += 86_400_000) {
-    const d = new Date(t);
-    out.push(ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()));
-  }
-  return out;
-}
-
-const isX = (v: unknown) => typeof v === "string" && v.trim().toLowerCase() === "x";
-
-export function parseTab(name: string, values: unknown[][]): ParsedSchedule {
-  const warnings: string[] = [];
-  const year = Number((/\d{4}/.exec(name) ?? [])[0]);
-  if (!year) return { entries: [], warnings: [`tab "${name}": no year in the tab name`] };
-  const header = (values[0] ?? []).map((v) => String(v ?? "").trim());
-  // The tech group starts after the first blank header cell past column A.
-  const blank = header.findIndex((h, i) => i > 0 && h === "");
-  const fieldCols: { col: number; name: string; ext: string | null; open: boolean }[] = [];
-  for (let i = 1; i < (blank > 0 ? blank : 1); i++) {
-    if (!header[i]) continue;
-    const key = header[i].toLowerCase().split(/\s+/)[0];
-    const known = key in FIELD_EXT;
-    fieldCols.push({ col: i, name: header[i], ext: known ? FIELD_EXT[key] : null, open: key === "open" });
-    if (!known) warnings.push(`tab "${name}": no extension known for field tech "${header[i]}"`);
-  }
-  const techCols: { col: number; name: string; ext: string | null }[] = [];
-  for (let i = blank > 0 ? blank + 1 : 1; i < header.length; i++) {
-    if (!header[i]) continue;
-    const key = header[i].toLowerCase();
-    const ext = TECH_EXT[key] ?? TECH_EXT[key.split(/\s+/)[0]] ?? null;
-    techCols.push({ col: i, name: header[i], ext });
-    if (!ext) warnings.push(`tab "${name}": no extension known for "${header[i]}"`);
-  }
-  if (blank <= 0) warnings.push(`tab "${name}": couldn't find the blank column before the tech group`);
-
-  const entries: ScheduleEntry[] = [];
-  for (const row of values.slice(1)) {
-    const label = String(row?.[0] ?? "").trim();
-    if (!label) continue;
-    const dates = labelDates(label, year);
-    if (!dates.length) {
-      warnings.push(`"${label}": couldn't read the dates`);
-      continue;
-    }
-    const marked = techCols.filter((c) => isX(row[c.col]));
-    if (marked.length > 1) warnings.push(`"${label}": more than one tech marked (${marked.map((c) => c.name).join(", ")}); using ${marked[0].name}`);
-    if (!marked.length) warnings.push(`"${label}": no tech marked`);
-    const t = marked[0] ?? null;
-    const fieldMarked = fieldCols.filter((c) => isX(row[c.col]));
-    if (fieldMarked.length > 1) warnings.push(`"${label}": more than one field tech marked (${fieldMarked.map((c) => c.name).join(", ")}); using ${fieldMarked[0].name}`);
-    if (!fieldMarked.length) warnings.push(`"${label}": no field tech marked`);
-    const f = fieldMarked[0] && !fieldMarked[0].open ? fieldMarked[0] : null;
-    entries.push({ label, dates, tech: t?.name ?? null, ext: t?.ext ?? null, fieldTech: f?.name ?? null, fieldExt: f?.ext ?? null });
-  }
-  return { entries, warnings };
 }
 
 /** Day of week (0 = Sunday) for a YYYY-MM-DD date. */
 const dow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
-const addDays = (date: string, n: number) => {
+export const addDays = (date: string, n: number) => {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
@@ -187,19 +100,6 @@ export function easternNow(now: Date): { date: string; minutes: number } {
 export function shiftAt(all: Shift[], now: Date): Shift | null {
   const { date, minutes } = easternNow(now);
   return all.find((s) => s.date === date && minutes >= s.start && minutes < s.end) ?? null;
-}
-
-/** Weekend days (Sat/Sun) in the year that no row covers: gaps to fill in the sheet. */
-export function uncoveredWeekends(all: Shift[], year: number): string[] {
-  const covered = new Set(all.map((s) => s.date));
-  const out: string[] = [];
-  for (let t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86_400_000) {
-    const d = new Date(t);
-    if (d.getUTCDay() !== 6) continue;
-    const date = d.toISOString().slice(0, 10);
-    if (!covered.has(date)) out.push(date);
-  }
-  return out;
 }
 
 /** Back-to-back on-call days with the same two techs (Fri evening + weekend, a holiday next to a weekend). */

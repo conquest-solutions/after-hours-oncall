@@ -5,7 +5,7 @@ The Worker swaps this in at 10 PM ET and puts `instructions.md` (day) back at 8 
 
 Two versions come from this one file:
 - **With rate** (`<!-- rate -->` blocks kept): Friday, Saturday and pre-holiday nights, when the morning callback is on a
-  Saturday, Sunday or holiday (a sheet day that starts at 8 AM).
+  Saturday, Sunday or holiday (a schedule day that starts at 8 AM).
 - **No rate** (`<!-- norate -->` blocks kept): other nights; the callback is in business hours.
 
 The Worker also swaps the greeting (FirstMessage, below) and the agent's "Interrupt" rule, so 3CX can't transfer

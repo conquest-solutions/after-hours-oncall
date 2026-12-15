@@ -40,10 +40,9 @@ describe("shiftStartNotice", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("posts once per shift", async () => {
     const m = new Map<string, string>();
-    m.set("schedule", JSON.stringify({ rawTabs: [{ name: "2026", values: [
-      ["2026 On-Call", "Peter", "Open", "Jeremiah", "Lou", "Julian", "Brandon", "", "Joe W", "Tim", "Charles", "Patrick", "Tom", "Dylan"],
-      ["Dec 19-20", "", "", "x", "", "", "", "", "", "", "", "", "x", ""],
-    ] }] }));
+    m.set("schedule", JSON.stringify({ source: "hub", receivedAt: "2026-12-18T20:00:00Z", warnings: [], entries: [
+      { label: "Weekend", dates: ["2026-12-19", "2026-12-20"], tech: "Thomas Rowlinson", ext: "3001", fieldTech: "Jeremiah Chamlee", fieldExt: "1004" },
+    ] }));
     const env = {
       STATE: { get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => void m.set(k, v), delete: async (k: string) => void m.delete(k) },
       SLACK_WEBHOOK_URL: "https://hooks.example/x", PBX_HOST: "pbx.example",

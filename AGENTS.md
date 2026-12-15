@@ -3,7 +3,7 @@
 Replacing the outside answering service on Conquest's office 3CX PBX (`csatlanta.ga.3cx.us`). Start with `docs/design.md`.
 
 ## Rules
-1. **Read-only by default.** Reading 3CX (XAPI GETs, call logs), Accelo and the Sheet is fine.
+1. **Read-only by default.** Reading 3CX (XAPI GETs, call logs), Accelo and the Hub on-call schedule is fine.
 2. **Any change to the live PBX needs explicit human approval in chat first**: forwarding, queues, receptionists, inbound rules,
    AI agents, user status, recording settings. Show exactly what will change, then ask.
 3. **Never touch TrashTastic** (department GRP0000 "TrashTastic HQ", queue 9002, receptionist 9001, Smith AI, Twilio trunk).
