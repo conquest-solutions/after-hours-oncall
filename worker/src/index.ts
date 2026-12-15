@@ -111,9 +111,16 @@ export default {
       });
       return Response.json({ ok: true });
     }
-    // The Google Sheet is retired: the schedule comes from the Hub. Tell its old script plainly.
+    // The Google Sheet is retired: the schedule comes from the Hub. The sheet's old Apps Script may still post here
+    // hourly; accept and ignore it (200), or its watchdog emails on every non-200. It still gets the sweep time, so
+    // it keeps emailing only if the Worker's cron really stops.
     if (url.pathname === "/schedule" && req.method === "POST") {
-      return Response.json({ ok: false, error: "The on-call schedule now comes from the Conquest Hub; the sheet is no longer read." }, { status: 410 });
+      const sweepRaw = await env.STATE.get("health:sweep");
+      return Response.json({
+        ok: true,
+        ignored: "The on-call schedule now comes from the Conquest Hub; the sheet is no longer read.",
+        health: { sweepAt: sweepRaw ? JSON.parse(sweepRaw).at : null },
+      });
     }
 
     // Read the Hub now (instead of waiting up to 10 minutes): POST /schedule/sync with the RUN_TOKEN.

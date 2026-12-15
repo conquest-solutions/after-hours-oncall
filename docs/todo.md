@@ -18,10 +18,10 @@ is live (every minute). Real after-hours calls still go to the answering service
 
 ## 3. On-call sync (Worker reads the Conquest Hub)
 - [x] 2026-12-15: the schedule comes from the Hub (hub.csatlanta.com/field/on-call), read every 10 min (`worker/src/hub.ts`).
-      The Google Sheet and its Apps Script are retired; POST /schedule now answers 410. Friday 5–10 PM and holidays handled.
+      The Google Sheet and its Apps Script are retired; POST /schedule accepts and ignores the old script (200) so its watchdog stays quiet. Friday 5–10 PM and holidays handled.
 - [ ] 2027 shifts need adding in the Hub (none yet). Only warned about on the day, by design.
 - [x] SCHEDULE_TOKEN Worker secret deleted (2026-12-15).
-- [ ] Delete the Apps Script project on the sheet (Extensions → Apps Script; its triggers now get 410).
+- [ ] Delete the Apps Script triggers on the sheet (Extensions → Apps Script → Triggers). Joe's Google login only; harmless until then.
 - [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 60 s (raised from 30 s on 2026-12-15), no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
