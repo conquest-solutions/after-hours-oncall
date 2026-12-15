@@ -6,6 +6,7 @@ import { easternTime } from "./phone";
 const LABEL: Record<Classification["outcome"], string> = {
   emergency_answered: "EMERGENCY (answered)",
   emergency_unanswered: "EMERGENCY – NO ONE ANSWERED",
+  emergency_overnight: "EMERGENCY – OVERNIGHT (call back in the morning)",
   rate_declined: "After-hours (declined emergency rate)",
   rate_unconfirmed: "Emergency requested – rate NOT confirmed",
   non_emergency: "After-hours",
@@ -16,6 +17,7 @@ const LABEL: Record<Classification["outcome"], string> = {
 const EMERGENCY_NOTE: Record<Classification["outcome"], string> = {
   emergency_answered: "caller said YES and accepted the after-hours rate; transferred and answered",
   emergency_unanswered: "caller said YES and accepted the after-hours rate; NO ONE ANSWERED the transfer",
+  emergency_overnight: "caller said YES (and accepted the after-hours rate where asked); overnight: nobody was called, callback promised in the morning",
   rate_declined: "caller asked for an emergency but DECLINED the after-hours rate; not transferred",
   rate_unconfirmed: "caller asked for an emergency, but the after-hours rate was never confirmed; not transferred",
   non_emergency: "caller said NOT an emergency",

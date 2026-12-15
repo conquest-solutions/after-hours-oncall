@@ -43,6 +43,13 @@ export interface RingGroupInfo {
   Members: { Number: string; Name?: string }[];
 }
 
+export interface AgentSettings {
+  SystemPrompt: string;
+  FirstMessage: string;
+  BossInterruptionSettings: { Interrupt: { Instructions: string; Action: string } } & Record<string, unknown>;
+  [k: string]: unknown;
+}
+
 export class Pbx {
   private token: string | null = null;
   constructor(private env: Env) {}
@@ -86,6 +93,35 @@ export class Pbx {
     const q = `$filter=Number eq '${number}'&$select=Number,Name,RingStrategy,RingTime,ForwardNoAnswer&$expand=Members($select=Number,Name)`;
     const body = await this.get<{ value: RingGroupInfo[] }>(`RingGroups?${q.replace(/ /g, "%20")}`);
     return body.value[0] ?? null;
+  }
+
+  /** The AI agent's user id and AgentSettings (prompt, greeting, transfer rules). */
+  async agent(number: string): Promise<{ id: number; settings: AgentSettings }> {
+    const q = `$filter=Number eq '${number}'&$select=Id,AgentSettings`;
+    const body = await this.get<{ value: { Id: number; AgentSettings: AgentSettings }[] }>(`Users?${q.replace(/ /g, "%20")}`);
+    const u = body.value[0];
+    if (!u) throw new Error(`3CX: no user ${number}`);
+    return { id: u.Id, settings: u.AgentSettings };
+  }
+
+  /** Write the AI agent's AgentSettings (the whole object). The only 3CX write the Worker makes. */
+  async setAgentSettings(id: number, settings: AgentSettings): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      this.token ??= await this.getToken();
+      const res = await fetch(`https://${this.env.PBX_HOST}/xapi/v1/Users(${id})`, {
+        method: "PATCH",
+        headers: { authorization: `Bearer ${this.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ AgentSettings: settings }),
+      });
+      if (res.status === 401 && attempt === 0) {
+        this.token = null;
+        await sleep(4000);
+        continue;
+      }
+      if (!res.ok) throw new Error(`3CX PATCH Users(${id}): HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+      return;
+    }
+    throw new Error("3CX: unauthorized after retry");
   }
 
   private async get<T>(path: string): Promise<T> {

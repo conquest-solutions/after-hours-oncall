@@ -20,6 +20,7 @@ export function isEmergency(cls: Classification): boolean {
   return (
     cls.outcome === "emergency_answered" ||
     cls.outcome === "emergency_unanswered" ||
+    cls.outcome === "emergency_overnight" ||
     cls.outcome === "rate_unconfirmed" ||
     cls.outcome === "rate_declined"
   );
@@ -30,6 +31,8 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const head =
     a.cls.outcome === "emergency_unanswered"
       ? "<!channel> :rotating_light: *After-hours EMERGENCY – NO ONE ANSWERED*"
+      : a.cls.outcome === "emergency_overnight"
+        ? "<!channel> :crescent_moon: *Overnight EMERGENCY.* Nobody was called; the caller was told we'll call back in the morning."
       : a.cls.outcome === "rate_declined"
         ? ":information_source: *Caller asked for an emergency but DECLINED the after-hours rate* (no transfer; normal ticket)."
       : a.cls.outcome === "rate_unconfirmed"

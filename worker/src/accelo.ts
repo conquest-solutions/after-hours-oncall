@@ -90,6 +90,12 @@ export class Accelo implements AcceloDirectory {
     return this.call<Company[]>("GET", `companies?${q}`);
   }
 
+  /** An issue's standing: "open", "pending", "resolved", "closed"... */
+  async issueStanding(id: string): Promise<string> {
+    const i = await this.call<{ standing?: string } | null>("GET", `issues/${id}?_fields=standing`);
+    return i?.standing ?? "unknown";
+  }
+
   /** Health check: the keys work and the placeholder company still exists. */
   async ping(): Promise<void> {
     const c = await this.call<{ id: string } | null>("GET", `companies/${this.env.ACCELO_PLACEHOLDER_COMPANY_ID}?_fields=id`);

@@ -174,9 +174,14 @@ This matches today: the answering service is instructed not to call anyone after
   something like "I've marked this as an emergency. Our on-call team will call you back in the morning." Then the notes
   question and the goodbye. **No time is promised**, and the AI never says "8 AM".
 - **No transfer:** the AI doesn't call the hand-off tool overnight.
-- **How the AI knows it's overnight:** 3CX gives the agent one prompt. The Worker swaps the emergency step at 10 PM and
-  back at 8 AM (PATCH the agent's prompt, then read it back to confirm). If a swap fails, Slack gets a warning right away.
-  The repo keeps both versions: `instructions.md` (day) and an overnight variant.
+- **How the AI knows it's overnight (built 2026-12-15):** 3CX gives the agent one prompt. Every minute the Worker checks which
+  version should be live and, at 10 PM and 8 AM ET, swaps three settings on ext 8100 together: the prompt, the greeting
+  (FirstMessage) and the "Interrupt" transfer rule (overnight: "Never"), so 3CX can't transfer even on a yes to the rate.
+  It reads the agent back to confirm. It never overwrites a prompt that isn't one of the repo's versions (a hand edit).
+  A failed switch posts to Slack (once per 2 hours, retrying every minute); the 5-minute health check ("ai-prompt") also
+  confirms the right version is live. `PROMPT_SWAP=off` stops the switching. The versions come from
+  `docs/ai-agent/instructions.md` (day) and `instructions-overnight.md` (with/without the rate), built into
+  `worker/src/prompts.generated.ts` by `node worker/scripts/build-prompts.mjs` (a test fails if they drift).
 - **Ticket:** Emergency / Urgent, marked "overnight: call back in the morning".
 - **Slack:** a post with `@channel` when the call comes in (anyone awake can act), and a reminder at 8 AM listing every
   overnight emergency still open.

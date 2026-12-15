@@ -47,8 +47,9 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
       Slack @channel, 8 AM reminder. See design.md "Overnight emergencies".
 - [x] Overnight rate: ask only when the morning callback is on a Saturday, Sunday or holiday (Fri/Sat/pre-holiday nights).
-- [ ] Build: the Worker swaps the agent's emergency step at 10 PM / 8 AM, a new "overnight emergency" ticket/Slack outcome,
-      and the 8 AM reminder. Test the overnight prompt on 770-299-4626.
+- [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 10 PM / 8 AM ET; "overnight emergency"
+      outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.
+- [ ] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
 - [ ] Fill the gap in the sheet (Jun 8 – Aug 21).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [ ] What ends queue 8006 when nobody answers: today it forwards to 678-770-6393. Keep it, or end on Matt Teli's cell voicemail?

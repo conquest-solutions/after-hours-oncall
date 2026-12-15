@@ -5,6 +5,8 @@ import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
 import { shiftStartNotice, shiftStartTest } from "./shiftNotice";
 import { probeHub } from "./hub";
+import { applyPromptMode, morningReminder } from "./overnight";
+import { savedShifts } from "./shiftNotice";
 import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
@@ -30,6 +32,9 @@ export default {
       return;
     }
     ctx.waitUntil(sweep(env).then(() => undefined));
+    // Overnight mode: swap the AI agent's version at 10 PM / 8 AM ET; 8 AM reminder of overnight emergencies.
+    ctx.waitUntil(savedShifts(env).then((s) => applyPromptMode(env, s)).then(() => undefined, (e) => console.log(JSON.stringify({ event: "prompt_swap_error", error: String(e) }))));
+    ctx.waitUntil(morningReminder(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "morning_reminder_error", error: String(e) }))));
     ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));
     // Hourly: can the Worker read the Hub on-call schedule yet?
     if (new Date(_event.scheduledTime).getUTCMinutes() === 7) {

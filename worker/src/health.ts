@@ -8,6 +8,8 @@ import type { Env } from "./env";
 import { Pbx } from "./pbx";
 import { easternNow, parseTab, shifts, type ScheduleEntry } from "./schedule";
 import { esc, postSlack } from "./slack";
+import { liveMode, promptModeAt, type PromptMode } from "./overnight";
+import { savedShifts } from "./shiftNotice";
 
 export interface Check {
   name: string;
@@ -119,6 +121,28 @@ const REQUIRED: (keyof Env)[] = [
   "SLACK_WEBHOOK_URL", "SCHEDULE_TOKEN", "RUN_TOKEN",
 ];
 
+const MODE_WORDS: Record<PromptMode, string> = {
+  day: "the day version (transfers emergencies)",
+  overnight_rate: "overnight with the rate question (no transfers)",
+  overnight_norate: "overnight without the rate question (no transfers)",
+};
+
+/** The AI agent has the version that should be live now (overnight mode). Allows 3 minutes around the switch. */
+export function promptCheck(live: PromptMode | null, want: PromptMode, wantSoon: PromptMode, swapOff: boolean): Check {
+  const fix = "Check the Worker log for prompt_switched / prompt_swap_error. To stop the switching, set PROMPT_SWAP=off.";
+  if (swapOff) return { name: "ai-prompt", ok: true, detail: "Overnight switching is off (PROMPT_SWAP=off)." };
+  if (live === null) {
+    return {
+      name: "ai-prompt",
+      ok: false,
+      detail: "The AI agent's prompt doesn't match any version in the repo (edited by hand?), so the Worker won't switch it between day and overnight.",
+      fix: "Put the repo's docs/ai-agent version back on ext 8100, or update the repo and redeploy the Worker.",
+    };
+  }
+  if (live === want || live === wantSoon) return { name: "ai-prompt", ok: true, detail: `The AI agent is on ${MODE_WORDS[live]}.` };
+  return { name: "ai-prompt", ok: false, detail: `The AI agent is on ${MODE_WORDS[live]}, but should be on ${MODE_WORDS[want]}.`, fix };
+}
+
 export async function runChecks(env: Env, now = new Date()): Promise<Check[]> {
   const checks: Check[] = [];
   const missing = REQUIRED.filter((k) => !String(env[k] ?? "") || String(env[k]).startsWith("REPLACE_WITH_"));
@@ -141,6 +165,16 @@ export async function runChecks(env: Env, now = new Date()): Promise<Check[]> {
       if (!rg.Members.length) problems.push("it has no members");
     }
     checks.push({ name: "3cx", ok: true, detail: "3CX API key works." });
+    const sh = await savedShifts(env);
+    const { settings } = await new Pbx(env).agent(env.AI_AGENT_EXT);
+    checks.push(
+      promptCheck(
+        liveMode(settings),
+        promptModeAt(now, sh).mode,
+        promptModeAt(new Date(now.getTime() - 3 * 60_000), sh).mode,
+        env.PROMPT_SWAP === "off",
+      ),
+    );
     checks.push({
       name: "ring-group",
       ok: problems.length === 0,

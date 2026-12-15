@@ -8,6 +8,8 @@ import { humanAnswered, Pbx, type AgentRecording } from "./pbx";
 import { emergencyMessage, postSlack } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, type SweepHealth } from "./health";
+import { promptModeAt, recordOvernight } from "./overnight";
+import { savedShifts } from "./shiftNotice";
 
 export interface SweepResult {
   recordingId: number;
@@ -115,6 +117,7 @@ async function handle(
 
   let details: CallDetails | null = null;
   let cls: Classification;
+  let overnightMorning: string | null = null;
   if (transcript) {
     // Claude when a key is set; otherwise the rule-based reader (no extra vendor).
     details = env.ANTHROPIC_API_KEY
@@ -122,7 +125,10 @@ async function handle(
           startedAt: rec.StartTime,
         })
       : basicExtract(transcript, env.AI_AGENT_EXT);
-    cls = classify(details, answered);
+    // Which agent version took the call: overnight versions never transfer.
+    const at = promptModeAt(new Date(rec.StartTime ?? rec.EndTime), await savedShifts(env));
+    overnightMorning = at.morning;
+    cls = classify(details, answered, at.mode === "day" ? null : { rate: at.mode === "overnight_rate" });
     // Give the transfer time to ring through before calling it unanswered.
     if (cls.outcome === "emergency_unanswered" && details.transfer_attempted && ageMin < HANDOFF_MIN) {
       return { recordingId: rec.Id, action: "waiting", detail: "transfer may still be ringing" };
@@ -202,6 +208,13 @@ async function handle(
   } catch (e) {
     detail += ` (Slack alert failed: ${String(e)})`;
     await reportEvent(env, `Couldn't post the Slack alert for ticket #${ticketId}: ${String(e)}`);
+  }
+  if (cls.outcome === "emergency_overnight" && overnightMorning) {
+    await recordOvernight(env, overnightMorning, {
+      ticketId,
+      title: issue.title,
+      callback: details?.callback_number ?? rec.FromCallerNumber ?? null,
+    });
   }
   return { recordingId: rec.Id, action: "created", detail, ticketId };
 }

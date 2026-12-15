@@ -7,6 +7,7 @@ export const PRIORITY = { urgent: 1, high: 2, medium: 3 } as const;
 export type Outcome =
   | "emergency_answered" // a tech or manager picked up
   | "emergency_unanswered" // accepted rate, nobody answered (or quiet hours): page until handled
+  | "emergency_overnight" // 10 PM–8 AM: nobody rung; callback promised in the morning
   | "rate_declined" // asked for emergency, declined the rate: normal ticket
   | "rate_unconfirmed" // asked for emergency, never gave a clear yes/no to the rate: high, Slack heads-up
   | "non_emergency"
@@ -19,9 +20,18 @@ export interface Classification {
   needsPaging: boolean;
 }
 
-export function classify(d: CallDetails, humanAnswered: boolean): Classification {
+/** Overnight call: `rate` says whether that night's version asked for the after-hours rate. */
+export interface Overnight {
+  rate: boolean;
+}
+
+export function classify(d: CallDetails, humanAnswered: boolean, overnight: Overnight | null = null): Classification {
   if (d.spam_or_wrong_number) {
     return { outcome: "spam", issueType: 0, priority: 0, needsPaging: false };
+  }
+  // Overnight nobody is rung. An emergency needs a yes to the rate only on nights that ask for it.
+  if (overnight && d.emergency_requested && (!overnight.rate || d.rate_accepted === true)) {
+    return { outcome: "emergency_overnight", issueType: ISSUE_TYPE.emergency, priority: PRIORITY.urgent, needsPaging: true };
   }
   if (d.emergency_requested && d.rate_accepted === true) {
     return humanAnswered
