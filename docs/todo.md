@@ -34,7 +34,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
 - [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
       Slack @channel, 8 AM reminder. See design.md "Overnight emergencies".
-- [ ] Overnight: still ask for the after-hours rate?
+- [x] Overnight rate: ask only when the morning callback is on a Saturday, Sunday or holiday (Fri/Sat/pre-holiday nights).
 - [ ] Build: the Worker swaps the agent's emergency step at 10 PM / 8 AM, a new "overnight emergency" ticket/Slack outcome,
       and the 8 AM reminder. Test the overnight prompt on 770-299-4626.
 - [ ] Fill the gap in the sheet (Jun 8 – Aug 21).

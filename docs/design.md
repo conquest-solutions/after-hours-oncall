@@ -185,6 +185,7 @@ This matches today: the answering service is instructed not to call anyone after
   overnight emergency still open.
 - **Who calls back:** the 8 AM reminder goes to the channel. On weekends and holidays the on-call tech's shift starts at
   8 AM; on weekdays the help desk opens at 8 AM.
-- **Open:** does the AI still ask the caller to accept the after-hours rate overnight? A weekday-morning callback happens
-  during business hours.
+- **Rate (decided 2026-12-14):** the AI asks the caller to accept the after-hours rate only when the morning callback falls on a
+  Saturday, Sunday or holiday (Friday, Saturday and pre-holiday nights). Other nights the callback is in business hours, so no
+  rate question. The Worker picks the right overnight version at 10 PM.
 

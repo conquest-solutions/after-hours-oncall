@@ -88,6 +88,7 @@ compare_rows = [
     ["Client match", "Manual", "From what the caller says: number, email, name, company"],
     ["Recording", "Off on the on-call queues", "AI part recorded and transcribed"],
     ["Visibility", "None until someone reports it", "Slack alert for every emergency"],
+    ["Overnight", "Service doesn't call anyone after 10 PM", "No one woken; urgent ticket, Slack, morning callback"],
     ["On-call readiness", "Not checked", "During shifts the Worker logs the tech in and sets them Available"],
     ["Ongoing cost", "<b>$195/month</b> ($2,340/year) answering-service fee", "No monthly fee: OpenAI usage per AI call minute; 3CX AI Edition and Cloudflare we already have"],
 ]
@@ -103,7 +104,7 @@ def compare_table():
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.4, RULE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     return t
 
@@ -194,7 +195,8 @@ story = [
             "<b>Cutover, once approved</b> (after hours): point after-hours calls at the AI receptionist and watch the first night. "
             "Keep the answering service as a one-click fallback for 30 days, then cancel it.",
             "<b>Shift hours:</b> on-call tech Fri 5–10 PM and Sat/Sun/holidays 8 AM–10 PM. "
-            "Weeknights 5–10 PM go to the managers queue.",
+            "Weeknights 5–10 PM go to the managers queue. Overnight (10 PM–8 AM) nobody is rung; the caller "
+            "gets a callback in the morning.",
         ]),
     ]),
 ]
