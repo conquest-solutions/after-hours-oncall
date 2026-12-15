@@ -201,3 +201,35 @@ export function uncoveredWeekends(all: Shift[], year: number): string[] {
   }
   return out;
 }
+
+/** Back-to-back on-call days with the same two techs (Fri evening + weekend, a holiday next to a weekend). */
+export interface Stretch extends Shift {
+  /** Last day of the stretch; `date`/`start` are the first day's, `end` is the last day's. */
+  endDate: string;
+}
+
+/**
+ * Group shifts into stretches: consecutive dates with the same help desk and field tech. The techs stay in
+ * ring group 8010 (and Available) for the whole stretch; overnight, the AI agent doesn't transfer, so nobody is rung.
+ */
+export function stretches(all: Shift[]): Stretch[] {
+  const out: Stretch[] = [];
+  for (const s of [...all].sort((a, b) => a.date.localeCompare(b.date))) {
+    const last = out[out.length - 1];
+    if (last && addDays(last.endDate, 1) === s.date && last.ext === s.ext && last.fieldExt === s.fieldExt) {
+      last.endDate = s.date;
+      last.end = s.end;
+      if (!last.label.includes(s.label.trim())) last.label = `${last.label.trim()} + ${s.label.trim()}`;
+    } else {
+      out.push({ ...s, label: s.label.trim(), endDate: s.date });
+    }
+  }
+  return out;
+}
+
+/** The stretch in progress at `now` (from its first day's start to its last day's end, nights included). */
+export function stretchAt(all: Stretch[], now: Date): Stretch | null {
+  const { date, minutes } = easternNow(now);
+  const after = (d: string, m: number) => date > d || (date === d && minutes >= m);
+  return all.find((s) => after(s.date, s.start) && !after(s.endDate, s.end)) ?? null;
+}

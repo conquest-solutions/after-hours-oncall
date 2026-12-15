@@ -89,3 +89,40 @@ describe("2027 field tech column", () => {
     expect(p.entries[0]).toMatchObject({ fieldTech: "Armondo", fieldExt: "1002", ext: "3003" });
   });
 });
+
+import { stretchAt, stretches } from "../src/schedule";
+
+describe("stretches", () => {
+  const hdr = ["2027 On-Call ", "Peter", "Armando", "Jeremiah", "Lou", "Julian", "Brandon", "", "Joe W", "Tim", "Charles", "Patrick", "Tom ", "Dylan"];
+  const row = (label: string, field: number, tech: number) => {
+    const r = Array(14).fill("");
+    r[0] = label; r[field] = "x"; r[tech] = "x";
+    return r;
+  };
+  it("joins Friday evening, the weekend, and an adjacent holiday with the same techs", () => {
+    const p = parseTab("2027", [hdr, [],
+      row("Christmas (observed) - Dec 24", 5, 9), row("Dec 25-26", 5, 9), // same techs: one stretch Fri 8 AM–Sun 10 PM
+      row("Jan 9-10", 5, 9), row("Jan 16-17", 3, 12), // different weekends, separate stretches
+    ]);
+    const st = stretches(shifts(p.entries));
+    expect(st.map((s) => [s.date, s.start, s.endDate, s.end, s.ext, s.fieldExt])).toEqual([
+      ["2027-01-08", 1020, "2027-01-10", 1320, "3003", "1010"],
+      ["2027-01-15", 1020, "2027-01-17", 1320, "3001", "1004"],
+      ["2027-12-24", 480, "2027-12-26", 1320, "3003", "1010"],
+    ]);
+    expect(st[2].label).toBe("Christmas (observed) - Dec 24 + Dec 25-26");
+  });
+  it("splits when the techs change from one day to the next", () => {
+    const p = parseTab("2027", [hdr, [], row("Thanksgiving - Nov 25-26", 5, 9), row("Nov 27-28", 3, 12)]);
+    const st = stretches(shifts(p.entries));
+    expect(st.map((s) => `${s.date}..${s.endDate} ${s.ext}`)).toEqual(["2027-11-25..2027-11-26 3003", "2027-11-27..2027-11-28 3001"]);
+  });
+  it("counts the nights inside a stretch as in it, and not before/after", () => {
+    const p = parseTab("2027", [hdr, [], row("Jan 9-10", 5, 9)]);
+    const st = stretches(shifts(p.entries));
+    expect(stretchAt(st, new Date("2027-01-08T21:59:00Z"))).toBeNull(); // Fri 4:59 PM ET
+    expect(stretchAt(st, new Date("2027-01-09T07:00:00Z"))?.ext).toBe("3003"); // Sat 2 AM ET
+    expect(stretchAt(st, new Date("2027-01-11T02:59:00Z"))?.ext).toBe("3003"); // Sun 9:59 PM ET
+    expect(stretchAt(st, new Date("2027-01-11T03:00:00Z"))).toBeNull(); // Sun 10 PM ET
+  });
+});

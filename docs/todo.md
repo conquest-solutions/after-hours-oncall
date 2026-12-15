@@ -30,6 +30,8 @@ is live (every minute). Real after-hours calls still go to the answering service
       are 8010's members and Available (no queue login check). The Worker fixes these itself and notes it in Slack. It only
       warns when the app/phone isn't registered. Confirm the status XAPI call on ext 3000 first (needs approval).
       Decided: restore each tech's previous status at shift end (saved at shift start). No registration warning (iPhone-only techs don't always show registered).
+      Stretches (decided 2026-12-15): techs go in at the start of a weekend/holiday stretch (e.g. Fri 5 PM) and come out at its
+      end (e.g. Sun 10 PM), not every night. Safe only because overnight the AI agent doesn't transfer: build overnight mode before cutover.
       Now: look-only. The shift-start Slack note lists what the sync would change; nothing in 3CX changes until approved.
 
 ## 4. Decisions still open

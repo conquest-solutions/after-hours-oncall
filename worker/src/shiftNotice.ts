@@ -1,7 +1,7 @@
 import type { Env } from "./env";
 import { Pbx, type RingGroupInfo } from "./pbx";
 import { postSlack } from "./slack";
-import { parseTab, shiftAt, shiftMembers, shifts, type ScheduleEntry, type Shift } from "./schedule";
+import { parseTab, shiftMembers, shifts, stretchAt, stretches, type ScheduleEntry, type Shift, type Stretch } from "./schedule";
 
 const RING_GROUP = "8010";
 
@@ -9,11 +9,18 @@ const fmt = (min: number) => {
   const h = Math.floor(min / 60), m = min % 60;
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
 };
+/** "2026-12-18" → "Fri Dec 18". */
+const day = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).replace(",", "");
+const span = (s: Shift & { endDate?: string }) =>
+  !s.endDate || s.endDate === s.date
+    ? `${fmt(s.start)}–${fmt(s.end)} ET`
+    : `${day(s.date)} ${fmt(s.start)} – ${day(s.endDate)} ${fmt(s.end)} ET`;
 const cap = (s: string) => s.trim().replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The Slack text for a shift that just started. `rg` is ring group 8010 as 3CX has it now (null if unreadable). */
 export function shiftStartMessage(
-  s: Shift,
+  s: Shift & { endDate?: string },
   rg: RingGroupInfo | null,
   rgError?: string,
   status: Record<string, string> = {},
@@ -25,7 +32,7 @@ export function shiftStartMessage(
     return ext;
   };
   const lines = [
-    `:phone: *On-call shift started* (${fmt(s.start)}–${fmt(s.end)} ET, ${s.label.trim()})`,
+    `:phone: *On-call started* (${span(s)}, ${s.label.trim()})`,
     `*Help desk:* ${s.tech ? `${cap(s.tech)} (${s.ext})` : "_nobody on the sheet_"}`,
     `*Field:* ${s.fieldTech ? `${cap(s.fieldTech)} (${s.fieldExt})` : "_none (Open)_"}`,
   ];
@@ -53,10 +60,12 @@ export function shiftStartMessage(
   if (toSet.length) plan.push(`Set to Available: ${toSet.map((x) => `${who(x)}, now ${status[x]}`).join("; ")}`);
   if (ok.length) plan.push(`Already Available: ${ok.map(who).join(", ")}`);
   if (unknown.length) plan.push(`Couldn't read status: ${unknown.map(who).join(", ")}`);
+  const endAt = s.endDate && s.endDate !== s.date ? `${day(s.endDate)} ${fmt(s.end)}` : fmt(s.end);
+  plan.push(`Keep them in until ${endAt}: nobody is rung overnight (the AI agent doesn't transfer 10 PM–8 AM)`);
   plan.push(
     toSet.length
-      ? `At ${fmt(s.end)}: put back ${toSet.map((x) => `${who(x)} → ${status[x]}`).join("; ")}`
-      : `At ${fmt(s.end)}: nothing to put back`,
+      ? `At ${endAt}: put back ${toSet.map((x) => `${who(x)} → ${status[x]}`).join("; ")}`
+      : `At ${endAt}: nothing to put back`,
   );
   lines.push(`*On-call sync (look-only, nothing changed in 3CX):*\n${plan.map((p) => `• ${p}`).join("\n")}`);
   return lines.join("\n");
@@ -75,10 +84,12 @@ export async function savedShifts(env: Env): Promise<Shift[]> {
   return shifts(entries);
 }
 
-/** Once per shift, when it starts (or the first run after), post who's on call to Slack. Returns the text sent. */
+export const savedStretches = async (env: Env): Promise<Stretch[]> => stretches(await savedShifts(env));
+
+/** Once per stretch (e.g. Fri 5 PM–Sun 10 PM), when it starts (or the first run after), post who's on call to Slack. Returns the text sent. */
 export async function shiftStartNotice(env: Env, now = new Date()): Promise<string | null> {
   if (!env.SLACK_WEBHOOK_URL) return null;
-  const s = shiftAt(await savedShifts(env), now);
+  const s = stretchAt(await savedStretches(env), now);
   if (!s) return null;
   const key = `shift-notice:${s.date}`;
   if (await env.STATE.get(key)) return null;
@@ -93,7 +104,7 @@ export async function shiftStartNotice(env: Env, now = new Date()): Promise<stri
   }
   const status = await readStatuses(env, shiftMembers(s));
   // Status before the shift, so the sync can put it back at shift end once it's switched on.
-  await env.STATE.put(`shift-status:${s.date}`, JSON.stringify({ end: s.end, status }), { expirationTtl: 3 * 86400 });
+  await env.STATE.put(`shift-status:${s.date}`, JSON.stringify({ endDate: s.endDate, end: s.end, status }), { expirationTtl: 3 * 86400 });
   const text = shiftStartMessage(s, rg, err, status);
   try {
     await postSlack(env.SLACK_WEBHOOK_URL, { text });
@@ -108,7 +119,7 @@ export async function shiftStartNotice(env: Env, now = new Date()): Promise<stri
 export async function shiftStartTest(env: Env, now = new Date()): Promise<string> {
   if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
   const today = new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
-  const s = (await savedShifts(env)).find((x) => x.date >= today);
+  const s = (await savedStretches(env)).find((x) => x.endDate >= today);
   if (!s) throw new Error("no upcoming shift on the sheet");
   let rg: RingGroupInfo | null = null;
   let err: string | undefined;

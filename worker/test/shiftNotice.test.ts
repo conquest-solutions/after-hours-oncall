@@ -26,6 +26,7 @@ describe("shiftStartMessage", () => {
     expect(t).toContain("Set to Available: Tom (3001), now Away");
     expect(t).toContain("Already Available: Jeremiah (1004)");
     expect(t).toContain("At 10 PM: put back Tom (3001) → Away");
+    expect(t).toContain("Keep them in until 10 PM");
   });
   it("handles no field tech and an unreadable ring group", () => {
     const t = shiftStartMessage({ ...fri, start: 480, fieldExt: null, fieldTech: null }, null, "3CX 403");
@@ -57,9 +58,12 @@ describe("shiftStartNotice", () => {
     });
     const at = new Date("2026-12-18T22:01:00Z"); // 5:01 PM ET Friday
     expect(await shiftStartNotice(env, new Date("2026-12-18T21:59:00Z"))).toBeNull(); // 4:59 PM: not yet
-    expect(await shiftStartNotice(env, at)).toContain("On-call shift started");
+    expect(await shiftStartNotice(env, at)).toContain("(Fri Dec 18 5 PM – Sun Dec 20 10 PM ET");
     expect(await shiftStartNotice(env, new Date(at.getTime() + 60_000))).toBeNull();
+    // Saturday 2 AM and Sunday noon are inside the same stretch: no second post.
+    expect(await shiftStartNotice(env, new Date("2026-12-19T07:00:00Z"))).toBeNull();
+    expect(await shiftStartNotice(env, new Date("2026-12-20T17:00:00Z"))).toBeNull();
     expect(posts.length).toBe(1);
-    expect(JSON.parse(m.get("shift-status:2026-12-18")!)).toEqual({ end: 1320, status: { "3001": "Away", "1004": "Available" } });
+    expect(JSON.parse(m.get("shift-status:2026-12-18")!)).toEqual({ endDate: "2026-12-20", end: 1320, status: { "3001": "Away", "1004": "Available" } });
   });
 });
