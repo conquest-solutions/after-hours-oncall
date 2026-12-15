@@ -18,7 +18,8 @@ is live (every minute). Real after-hours calls still go to the answering service
 
 ## 3. On-call sync (Worker reads the Google Sheet)
 - [x] The sheet pushes its schedule to the Worker with Apps Script (the shared drive blocks outside sharing). See `docs/sheet/README.md`.
-- [ ] Joe: install the Apps Script in the sheet and add the `SCHEDULE_TOKEN` Worker secret (steps in `docs/sheet/README.md`).
+- [x] Apps Script installed and `SCHEDULE_TOKEN` set (2026-12-15); the Worker has the 2026 schedule.
+- [ ] Add the 2027 tab to the sheet before Dec 27 (New Year's Day onward has no schedule yet).
 - [x] Parse the year tabs: 47 rows of 2026 read with no warnings; Friday 5–10 PM and holidays handled (`worker/src/schedule.ts`).
 - [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 30 s, no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
