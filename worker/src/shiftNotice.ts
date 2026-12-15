@@ -78,3 +78,23 @@ export async function shiftStartNotice(env: Env, now = new Date()): Promise<stri
   }
   return text;
 }
+
+/** A test post of the next shift's start message, clearly marked as a test. Doesn't affect the real notice. */
+export async function shiftStartTest(env: Env, now = new Date()): Promise<string> {
+  if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
+  const today = new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
+  const s = (await savedShifts(env)).find((x) => x.date >= today);
+  if (!s) throw new Error("no upcoming shift on the sheet");
+  let rg: RingGroupInfo | null = null;
+  let err: string | undefined;
+  try {
+    rg = await new Pbx(env).ringGroup(RING_GROUP);
+  } catch (e) {
+    err = String(e);
+  }
+  const text =
+    `:test_tube: *TEST: sample message only. No shift has started.* This is what will post when the ${s.date} shift starts.\n\n` +
+    shiftStartMessage(s, rg, err);
+  await postSlack(env.SLACK_WEBHOOK_URL, { text });
+  return text;
+}

@@ -3,7 +3,7 @@ import { sweep } from "./sweep";
 import { postSlack } from "./slack";
 import { reportChecks, runChecks } from "./health";
 import { Pbx } from "./pbx";
-import { shiftStartNotice } from "./shiftNotice";
+import { shiftStartNotice, shiftStartTest } from "./shiftNotice";
 import { parseTab, shiftAt, shifts, uncoveredWeekends, type ScheduleEntry } from "./schedule";
 
 /** Names of settings the sweep can't run without; a placeholder or empty value counts as missing. */
@@ -138,6 +138,18 @@ export default {
     }
 
     // Run the health checks without posting anything: GET /checks with "Authorization: Bearer <RUN_TOKEN>".
+    // Test post of the shift-start Slack message: POST /shift-notice/test with the RUN_TOKEN.
+    if (url.pathname === "/shift-notice/test" && req.method === "POST") {
+      if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      try {
+        return Response.json({ ok: true, posted: await shiftStartTest(env) });
+      } catch (e) {
+        return Response.json({ ok: false, error: String(e) }, { status: 500 });
+      }
+    }
+
     if (url.pathname === "/checks" && req.method === "GET") {
       if (!env.RUN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.RUN_TOKEN}`) {
         return new Response("unauthorized", { status: 401 });
