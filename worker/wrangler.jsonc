@@ -16,6 +16,7 @@
     "PBX_HOST": "csatlanta.ga.3cx.us",
     "PBX_CLIENT_ID": "anservice",
     "AI_AGENT_EXT": "8100",
+    "OVERFLOW_AGENT_EXT": "8101",
     "IGNORE_DNS": "8002,8007,8008",
     "ACCELO_DEPLOYMENT": "conquestsolutions",
     "ACCELO_PLACEHOLDER_COMPANY_ID": "17169",

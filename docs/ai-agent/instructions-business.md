@@ -3,8 +3,11 @@
 For calls the help desk can't take during business hours. Decided 2026-12-15: it sits only behind 8003 IT Helpdesk's
 **"On break" route** (today that route forwards to the answering service, 770-578-5011). The queue timeout stays as it is.
 
-Setup (not done yet; needs approval): a second 3CX AI Agent, ext 8101 "Conquest Help Desk Overflow", Personal Assistant,
-Assistant For = a new ext (e.g. 5001 "Help Desk Overflow") that always forwards to the managers queue 8006. Interrupt rule:
+Setup (built 2026-12-16 via the 3CX API; **nothing routes to it yet**): 3CX AI Agent ext 8101 "Conquest Help Desk
+Overflow" (user Id 295, Personal Assistant, copied from 8100: voice marin, knowledge sources, recording on, 15 min max,
+spam/no-response end the call), Assistant For = ext 5001 "Help Desk Manager" (Id 293; no device, voicemail off, every
+route in every status → queue 8006). AI unavailable → queue 8006. Added to outbound rule 50 "Block AI agent 8100" so it
+can't dial out. Interrupt rule:
 "The caller says it is an emergency." No after-hours rate during business hours. The Worker makes the Accelo tickets and
 Slack posts from its calls (Worker setting OVERFLOW_AGENT_EXT=8101), labeled "help desk overflow".
 
