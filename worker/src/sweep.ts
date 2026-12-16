@@ -25,6 +25,8 @@ export interface SweepResult {
 }
 
 const KEEP = 30 * 24 * 3600; // remember handled calls for 30 days
+/** The recording starts when the AI picks up, a few seconds after the call itself (its call-log row) started. */
+const LOOKBACK_MS = 60_000;
 const HANDOFF_MIN = 3; // minutes after the AI call ends before an emergency counts as unanswered
 
 /**
@@ -110,7 +112,11 @@ async function handle(
   const lengthS = rec.StartTime ? (ended.getTime() - new Date(rec.StartTime).getTime()) / 1000 : Infinity;
   if (!transcript && lengthS < 10) {
     const seg = rec.FromCallerNumber
-      ? await pbx.segmentsFrom(rec.FromCallerNumber, new Date(rec.StartTime ?? rec.EndTime), new Date(ended.getTime() + 60_000))
+      ? await pbx.segmentsFrom(
+          rec.FromCallerNumber,
+          new Date(new Date(rec.StartTime ?? rec.EndTime).getTime() - LOOKBACK_MS),
+          new Date(ended.getTime() + 60_000),
+        )
       : [];
     return {
       recordingId: rec.Id,
@@ -132,9 +138,14 @@ async function handle(
   // and starts as the AI segment ends. Look for an answer in the window after the call started.
   const started = new Date(rec.StartTime ?? rec.EndTime);
   const windowEnd = new Date(started.getTime() + num(env.ANSWER_WINDOW_MIN, 45) * 60_000);
-  const segments = rec.FromCallerNumber ? await pbx.segmentsFrom(rec.FromCallerNumber, started, windowEnd) : [];
+  // Look back a minute so the AI's own row (which names the number dialed) is included: without it a call that was
+  // never transferred wasn't recognized as a test call (2026-12-16). Answers and outside legs only count after the start.
+  const all = rec.FromCallerNumber
+    ? await pbx.segmentsFrom(rec.FromCallerNumber, new Date(started.getTime() - LOOKBACK_MS), windowEnd)
+    : [];
+  const segments = all.filter((g) => !g.StartTime || new Date(g.StartTime).getTime() >= started.getTime() - LOOKBACK_MS / 2);
   const sentOutside = outsideLegs(segments);
-  const test = isTestCall(segments, testDids(env));
+  const test = isTestCall(all, testDids(env));
   const overflow = isOverflow(env, rec.ToDn);
   const agentExt = overflow ? env.OVERFLOW_AGENT_EXT!.trim() : env.AI_AGENT_EXT;
   const answeredBy = whoAnswered(
