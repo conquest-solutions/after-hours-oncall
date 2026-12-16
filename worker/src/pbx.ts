@@ -190,7 +190,9 @@ export class Pbx {
 export function isTestCall(segments: CallSegment[], dids: string[]): boolean {
   if (!segments.length) return false;
   if (segments.some((s) => dids.some((d) => s.Reason?.includes(`(${d})`)))) return true;
-  return !segments.some((s) => s.Reason?.includes("Via trunk"));
+  // Internal = the call's first leg didn't come in on a trunk. Later legs can go out on one (8101 → 5001 → Matt's cell).
+  const first = [...segments].sort((a, b) => (a.StartTime ?? "").localeCompare(b.StartTime ?? ""))[0];
+  return !/Inbound:|Via trunk/.test(first.Reason ?? "");
 }
 
 export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): boolean {

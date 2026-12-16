@@ -20,6 +20,17 @@ describe("test calls", () => {
   it("dialed from an extension (no trunk) is a test; no call log is not", () => {
     expect(isTestCall([seg("Joe Morrison (3000) → Conquest Help Desk Overflow (8101) answered")], dids)).toBe(true);
     expect(isTestCall([], dids)).toBe(false);
+    // Internal call to 8101 that 5001 forwards out to Matt Teli's cell: still internal (first leg).
+    const at = (t: string, r: string) => ({ ...seg(r), StartTime: t });
+    expect(isTestCall([
+      at("2026-12-16T16:48:54Z", "Dialed:  (16787706393) → Via rule: Default Conquest Outbound Rule (16787706393) → Via trunk: Telnyx (16787706393)"),
+      at("2026-12-16T16:47:25Z", "Ended by Joe Morrison (3000)"),
+    ], dids)).toBe(true);
+    // A real outside caller whose call is later forwarded out: not a test.
+    expect(isTestCall([
+      at("2026-12-16T16:47:25Z", "Inbound: 5555550100 (5555550100) → Via trunk: Telnyx (+17709532500) → IT Helpdesk (8003)"),
+      at("2026-12-16T16:48:54Z", "Dialed:  (16787706393) → Via trunk: Telnyx (16787706393)"),
+    ], dids)).toBe(false);
   });
   it("test posts go to the test channel when set, else the on-call channel without pinging", () => {
     expect(slackUrlFor(env({ SLACK_TEST_WEBHOOK_URL: "https://test" }), true)).toBe("https://test");
