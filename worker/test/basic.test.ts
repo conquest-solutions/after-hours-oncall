@@ -160,3 +160,24 @@ describe("rate answered after a question back", () => {
     expect(no.rate_accepted).toBe(false);
   });
 });
+
+describe("caller's name", () => {
+  const t = (lines: [boolean, string][]) =>
+    lines.map(([agent, text], i) => `[00:00:${String(10 + i).padStart(2, "0")}] [${agent ? "AI (8100)" : "Caller (7705550100)"}]: ${text}`).join("\n");
+  it("uses the caller's words over a misheard read-back, and their last answer", () => {
+    const d = basicExtract(t([
+      [true, "May I have your name?"], [false, "I need to talk to Matt."],
+      [true, "I can't transfer you to a specific person, but I can take a ticket message for Matt. What's your name?"],
+      [false, "Joe Morrison."],
+      [true, "Thanks, Jim. What's your company name?"], [false, "Acme."],
+    ]), "8100");
+    expect(d.caller_name).toBe("Joe Morrison");
+  });
+  it("still uses the read-back when the answer isn't just a name", () => {
+    const d = basicExtract(t([
+      [true, "May I have your name?"], [false, "Yeah this is Hank from the front desk"],
+      [true, "Thanks, Hank. What's your company name?"], [false, "Acme."],
+    ]), "8100");
+    expect(d.caller_name).toBe("Hank");
+  });
+});

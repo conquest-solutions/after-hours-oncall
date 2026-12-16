@@ -117,8 +117,13 @@ export function echoedName(text: string): string | null {
 }
 
 /** The agent's echo is reliable but may be first-name only; keep the caller's fuller version when it starts the same. */
+const NOT_A_NAME = /\b(i|i'?m|my|name|is|this|it'?s|the|need|talk|speak|to|with|from|for|calling|can|you|hi|hello|yes|no)\b/i;
+
+/** The caller's own words when they look like a name (the agent can mishear: "Joe Morrison" → "Thanks, Jim");
+ *  else the name the agent said back. */
 function pickName(echo: string | null, said: string | null): string | null {
   const s = said?.replace(/[.,]/g, " ").replace(/\s+/g, " ").trim() ?? null;
+  if (s && s.split(" ").length <= 4 && /^[\p{L}' -]+$/u.test(s) && !NOT_A_NAME.test(s)) return s;
   if (!echo) return s;
   if (s && s.toLowerCase().startsWith(echo.toLowerCase()) && s.split(" ").length <= 4) return s;
   return echo;
@@ -134,6 +139,7 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
   const turns = parseTurns(transcript, agentExt);
   const answers: Partial<Record<Field, string>> = {};
   const lastAnswer: Partial<Record<Field, string>> = {}; // yes/no questions go by the final answer ("How much?" … "Yes.")
+  const lastTurn: Partial<Record<Field, string>> = {}; // the caller's latest answer to each question
   let current: Field | null = null;
   let transfer = false;
   let changedToEmergency = false;
@@ -175,6 +181,7 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
     if (current) {
       answers[current] = answers[current] ? `${answers[current]} ${turn.text}` : turn.text;
       if (yesNo(turn.text) !== null || !lastAnswer[current]) lastAnswer[current] = turn.text;
+      lastTurn[current] = turn.text;
     }
   }
 
@@ -194,7 +201,8 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
 
   // "Dark helmet, druidia" to the name question: name, then company. Use the second part as the
   // company when the company answer has no words in it (callers often say their number there instead).
-  const nameParts = (get("name") ?? "").split(/\s*,\s*/).filter(Boolean);
+  // The last answer to the name question: "I need to talk to Matt." … "Joe Morrison." → "Joe Morrison".
+  const nameParts = clean(lastTurn.name ?? "").split(/\s*,\s*/).filter(Boolean);
   const nameSaid = nameParts.length ? nameParts[0] : null;
   const companySaid = companyRaw ? clean(companyRaw.replace(/[\d\s]{3,}$/, "")) : "";
   const company = /[A-Za-z]/.test(companySaid)
