@@ -136,3 +136,27 @@ describe("name and company in one answer", () => {
     expect(d.callback_number).toBe("7708451715");
   });
 });
+
+describe("rate answered after a question back", () => {
+  const t = (lines: [boolean, string][]) =>
+    lines.map(([agent, text], i) => `[00:00:${String(10 + i).padStart(2, "0")}] [${agent ? "AI (8100)" : "Caller (7705550100)"}]: ${text}`).join("\n");
+  it("goes by the final answer", () => {
+    const yes = basicExtract(t([
+      [true, "Is this an emergency?"], [false, "Yes."],
+      [true, "Briefly, what's going on?"], [false, "Phones are down."],
+      [true, "Please note any emergency services provided will be billed at our after-hours rate. Do you accept the emergency after-hours rate?"],
+      [false, "How much?"],
+      [true, "I don't have the rate details, but our on-call team can go over them with you. Do you accept the emergency after hours rate? Yes or no?"],
+      [false, "Yes."],
+      [true, "Please hold while I transfer you now."],
+    ]), "8100");
+    expect(yes.rate_accepted).toBe(true);
+    expect(yes.emergency_requested).toBe(true);
+    const no = basicExtract(t([
+      [true, "Is this an emergency?"], [false, "Yes."],
+      [true, "Do you accept the emergency after-hours rate?"], [false, "How much is it?"],
+      [true, "Do you accept the emergency after-hours rate, yes or no?"], [false, "No, I'll wait."],
+    ]), "8100");
+    expect(no.rate_accepted).toBe(false);
+  });
+});

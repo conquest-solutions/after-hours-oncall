@@ -133,6 +133,7 @@ function clean(s: string): string {
 export function basicExtract(transcript: string, agentExt: string): CallDetails {
   const turns = parseTurns(transcript, agentExt);
   const answers: Partial<Record<Field, string>> = {};
+  const lastAnswer: Partial<Record<Field, string>> = {}; // yes/no questions go by the final answer ("How much?" … "Yes.")
   let current: Field | null = null;
   let transfer = false;
   let changedToEmergency = false;
@@ -171,7 +172,10 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
       else emailEcho = pendingValue;
     }
     pending = null;
-    if (current) answers[current] = answers[current] ? `${answers[current]} ${turn.text}` : turn.text;
+    if (current) {
+      answers[current] = answers[current] ? `${answers[current]} ${turn.text}` : turn.text;
+      if (yesNo(turn.text) !== null || !lastAnswer[current]) lastAnswer[current] = turn.text;
+    }
   }
 
   const get = (f: Field) => (answers[f] ? clean(answers[f]!) : null);
@@ -197,9 +201,9 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
     ? companySaid
     : nameParts.length > 1 ? clean(nameParts.slice(1).join(", ")) : null;
 
-  const emergencyAnswer = get("emergency");
+  const emergencyAnswer = lastAnswer.emergency ? clean(lastAnswer.emergency) : null;
   const emergency = changedToEmergency || (emergencyAnswer ? yesNo(emergencyAnswer) === true : false);
-  const rateAnswer = get("rate");
+  const rateAnswer = lastAnswer.rate ? clean(lastAnswer.rate) : null;
   const rate = rateAnswer ? yesNo(rateAnswer) : null;
 
   // "Actually, it is an emergency. Server is down." → "Server is down." (the Emergency line records the change).
