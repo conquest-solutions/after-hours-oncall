@@ -31,7 +31,7 @@ Recording is **disabled** on 8003, 8005 and 8006.
 | Ext | What | Set up |
 |---|---|---|
 | 8100 | AI agent "Conquest After-Hours" | Reachable only on the test number (via ext 3000) |
-| 8101 | AI agent "Conquest Help Desk Overflow" (2026-12-16) | Assistant For 5001; AI unavailable → 5001; nothing routes to it |
+| 8101 | AI agent "Conquest Help Desk Overflow" (2026-12-16) | Assistant For 5001; AI unavailable → 5001; status check before transfer OFF (5001 has no phone); nothing routes to it |
 | 5001 | "General Manager" (2026-12-16) | No device, no voicemail; every route → Matt Teli's cell 678-770-6393 |
 | 8010 | Ring group "On-Call" | Not in any route yet |
 | Outbound rule 50 | "Block AI agent 8100" | Blocks 8100 and 8101 from dialing out |

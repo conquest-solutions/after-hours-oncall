@@ -56,6 +56,8 @@ webhook for that channel); until then they post in the on-call channel with @cha
       (today that route forwards to 770-578-5011). Queue timeout unchanged. Prompt: `docs/ai-agent/instructions-business.md`.
       [x] 2026-12-16: agent 8101 + hand-off ext 5001 (→ Matt Teli's cell) created; 8101 blocked from dialing out; Worker
       `OVERFLOW_AGENT_EXT: "8101"` deployed. No live call flow changed: nothing routes to 8101 yet.
+      [x] 2026-12-16: first test said "the general manager isn't available" and didn't transfer. 3CX's
+      "check status before transfer" saw no phone registered on 5001 (it only forwards to the cell). Turned it off on 8101.
       [ ] Test by dialing 8101 from a 3CX app/desk phone (ticket + Slack say "help desk overflow").
       [ ] Go-live (needs approval): set 8003 BreakRoute → 8101 (today → 770-578-5011).
       Needs its own replacement.
@@ -69,6 +71,8 @@ webhook for that channel); until then they post in the on-call channel with @cha
       the agent didn't answer (caller, time, where 3CX sent it; no ticket is made for those).
 - [ ] 8002's after-hours route → AI agent 8100 (the fallback stays 8007).
 - [ ] AI agent "Assistant For" → ext 5000 (it's 3000 for testing).
+- [ ] Same time: turn off 8100's `CheckStatusBeforeTransfer` (API; it's on). 5000 has no phone registered, so with the
+      check on the agent says "isn't available" and never transfers (found on 8101, 2026-12-16).
 - [ ] Rename ext 5000 "On-Call Technician" (first "On-Call", last "Technician"), so the 3CX transfer line names no staff.
 - [ ] Ext 5000's routes: never voicemail.
 - [ ] Watch the first night's calls, tickets and Slack posts. Then cancel the answering service (770-578-5011).
