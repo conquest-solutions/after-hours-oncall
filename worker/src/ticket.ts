@@ -1,6 +1,6 @@
 import type { Classification } from "./classify";
 import type { CallDetails } from "./extract";
-import type { Match } from "./match";
+import { COMPANY_ONLY, type Match } from "./match";
 import { easternTime } from "./phone";
 
 const LABEL: Record<Classification["outcome"], string> = {
@@ -99,9 +99,10 @@ export function ticketBody(t: TicketInput): string {
       : null,
     ``,
     line("Accelo match", `${t.match.method}${t.match.contactName ? ` (${t.match.contactName})` : ""}`),
+    line("Matched via", t.match.via),
     line("Accelo contact phone", t.match.contactPhone),
     line("Accelo contact email", t.match.contactEmail),
-    t.match.method === "placeholder" || t.match.method === "company"
+    COMPANY_ONLY.includes(t.match.method)
       ? "needs-triage: requester not matched to a contact. Fix the company/contact before working the ticket."
       : null,
     line("3CX recording", `https://${t.pbxHost}/#/office/recordings (id ${t.recordingId})`),

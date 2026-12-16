@@ -82,8 +82,14 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - **Match the caller in Accelo** (first hit wins):
   1. callback number the caller said → contact phone/mobile (caller ID is never used)
   2. spoken email → contact email
-  3. company name → company (fuzzy), then name → contact
-  4. company only → ticket on the company, caller noted
+  3. company name → Accelo company search, then name → contact; company only if the name is an exact match
+  4. **Conquest Hub client registry** (added 2026-12-16; `worker/src/hubClients.ts`): `GET /api/v1/matching/companies`
+     (same HUB_API_KEY, cached 6 h in KV) lists ~180 managed clients with every name each goes by in Accelo, IT Glue,
+     NinjaOne, Slack, UniFi, M365 and the Hub, plus its Accelo company id. The spoken company is fuzzy-scored against
+     all of them (word-by-word Jaro-Winkler, "three"→3, Inc/LLC/The ignored, street numbers must agree). Then:
+     the caller's name at one of the top 3 clients → contact ("hub+name"); else one clear winner → company only ("hub",
+     needs triage). Ambiguous names ("Playcore", "Peachtree") pick nobody. The ticket's "Matched via" line shows the alias
+     and score.
   5. no match → placeholder company **"After-Hours – Unmatched Caller"**, tag `needs-triage`
 - **Create the ticket.** One ticket per 3CX call: the Worker checks the call ID so it never creates two.
 

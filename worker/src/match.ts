@@ -1,7 +1,11 @@
 import type { AcceloDirectory, Affiliation } from "./accelo";
+import { confidentClient, rankClients, type HubClient } from "./hubClients";
 import { dashedTail, last10, samePhone } from "./phone";
 
-export type MatchMethod = "phone" | "email" | "company+name" | "company" | "placeholder";
+export type MatchMethod = "phone" | "email" | "company+name" | "company" | "hub+name" | "hub" | "placeholder";
+
+/** Methods that found a company but no contact: the ticket needs triage. */
+export const COMPANY_ONLY: MatchMethod[] = ["company", "hub", "placeholder"];
 
 export interface Match {
   method: MatchMethod;
@@ -12,6 +16,8 @@ export interface Match {
   /** The matched Accelo contact's own phone and email (from the affiliation). */
   contactPhone?: string | null;
   contactEmail?: string | null;
+  /** How a Hub match was made, e.g. Hub: “three alliance” ≈ “CBRE - 3 Alliance Center” (0.93). */
+  via?: string;
 }
 
 export interface Caller {
@@ -75,12 +81,14 @@ async function byPhone(dir: AcceloDirectory, number: string | null, c: Caller): 
 
 /**
  * Match order (docs/design.md): spoken callback number -> email ->
- * company + name -> company only -> placeholder company.
+ * company + name -> company only -> Hub client names (+ name, then company only) -> placeholder company.
+ * `hub` is the Conquest Hub client registry (every name each managed client goes by, with its Accelo id).
  */
 export async function matchCaller(
   dir: AcceloDirectory,
   c: Caller,
   placeholder: { companyId: string; affiliationId: string },
+  hub: HubClient[] = [],
 ): Promise<Match> {
   // Only what the caller said on the call is used: never the caller ID / inbound number.
   if (c.callbackNumber) {
@@ -105,6 +113,26 @@ export async function matchCaller(
     // Company-only needs an exact name match: a fuzzy hit could file the ticket under the wrong client.
     if (exact.length === 1) {
       return { method: "company", companyId: exact[0].id, companyName: exact[0].name, affiliationId: null, contactName: null };
+    }
+  }
+
+  // Conquest Hub: the spoken company against every name each client goes by (Accelo, IT Glue, Ninja, Slack...).
+  if (c.company && hub.length) {
+    const ranked = rankClients(c.company, hub).filter((r) => r.score >= 0.7).slice(0, 3);
+    const via = (r: (typeof ranked)[number]) => `Hub: “${c.company}” ≈ “${r.alias}” (${r.score.toFixed(2)})`;
+    if (c.name) {
+      const people: { a: Affiliation; r: (typeof ranked)[number] }[] = [];
+      for (const r of ranked) {
+        for (const co of r.client.accelo) {
+          for (const a of await dir.companyAffiliations(co.id)) if (nameMatches(a, c.name)) people.push({ a, r });
+        }
+      }
+      if (people.length === 1) return { ...toMatch("hub+name", people[0].a), via: via(people[0].r) };
+    }
+    const top = confidentClient(ranked);
+    if (top && top.client.accelo.length === 1) {
+      const co = top.client.accelo[0];
+      return { method: "hub", companyId: co.id, companyName: co.name || top.client.name, affiliationId: null, contactName: null, via: via(top) };
     }
   }
 

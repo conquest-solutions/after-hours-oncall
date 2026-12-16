@@ -1,7 +1,7 @@
 import { easternTime } from "./phone";
 import type { Classification } from "./classify";
 import type { CallDetails } from "./extract";
-import type { Match } from "./match";
+import { COMPANY_ONLY, type Match } from "./match";
 import { outsideNote } from "./ticket";
 
 /** Slack mrkdwn escaping: stops caller-supplied text from becoming <!channel> pings or links. */
@@ -74,7 +74,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
     a.ticketId
       ? `*Ticket:* ${a.ticketUrl ? `<${a.ticketUrl}|#${a.ticketId}>` : `#${a.ticketId}`}`
       : "*Ticket:* not created (dry run)",
-    a.match.method === "placeholder" || a.match.method === "company" ? "_Caller not matched to an Accelo contact._" : null,
+    COMPANY_ONLY.includes(a.match.method) ? "_Caller not matched to an Accelo contact._" : null,
   ];
   return { text: lines.filter(Boolean).join("\n") };
 }

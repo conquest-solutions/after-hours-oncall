@@ -3,6 +3,7 @@ import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify"
 import { isDryRun, isOverflow, num, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
+import { hubClients } from "./hubClients";
 import { matchCaller } from "./match";
 import { humanAnswered, outsideLegs, Pbx, type AgentRecording } from "./pbx";
 import { emergencyMessage, fallbackMessage, postSlack, type FallbackDest } from "./slack";
@@ -171,6 +172,7 @@ async function handle(
       company: details?.company ?? null,
     },
     { companyId: env.ACCELO_PLACEHOLDER_COMPANY_ID, affiliationId: env.ACCELO_PLACEHOLDER_AFFILIATION_ID },
+    details?.company ? await hubClients(env) : [],
   );
   if (!match.companyId) throw new Error("caller not matched and ACCELO_PLACEHOLDER_COMPANY_ID is not set");
 
