@@ -27,12 +27,12 @@ const EMERGENCY_NOTE: Record<Classification["outcome"], string> = {
 /** Wording for calls the business-hours overflow agent took (help desk busy). */
 const OVERFLOW_LABEL: Partial<Record<Classification["outcome"], string>> = {
   emergency_answered: "EMERGENCY – help desk overflow (answered)",
-  emergency_unanswered: "EMERGENCY – help desk overflow – NO ONE ANSWERED",
+  emergency_unanswered: "EMERGENCY – help desk overflow – sent to Matt Teli's cell",
   non_emergency: "Help desk overflow",
 };
 const OVERFLOW_NOTE: Partial<Record<Classification["outcome"], string>> = {
-  emergency_answered: "caller said YES; transferred to the managers queue and answered",
-  emergency_unanswered: "caller said YES; transferred to the managers queue, but NO ONE ANSWERED",
+  emergency_answered: "caller said YES; transferred and answered",
+  emergency_unanswered: "caller said YES; transferred to Matt Teli's cell (ext 5001). Check with him that he took it",
   non_emergency: "caller said NOT an emergency",
 };
 

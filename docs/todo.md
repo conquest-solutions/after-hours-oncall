@@ -50,7 +50,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [x] What ends queue 8006: kept as Matt Teli's cell (678-770-6393). The Worker treats it as unanswered (@channel) and notes "Sent to Matt Teli's cell" (2026-12-15).
 - [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only
       (today that route forwards to 770-578-5011). Queue timeout unchanged. Prompt: `docs/ai-agent/instructions-business.md`.
-      [x] 2026-12-16: agent 8101 + hand-off ext 5001 (→ 8006) created; 8101 blocked from dialing out; Worker
+      [x] 2026-12-16: agent 8101 + hand-off ext 5001 (→ Matt Teli's cell) created; 8101 blocked from dialing out; Worker
       `OVERFLOW_AGENT_EXT: "8101"` deployed. No live call flow changed: nothing routes to 8101 yet.
       [ ] Test by dialing 8101 from a 3CX app/desk phone (ticket + Slack say "help desk overflow").
       [ ] Go-live (needs approval): set 8003 BreakRoute → 8101 (today → 770-578-5011).

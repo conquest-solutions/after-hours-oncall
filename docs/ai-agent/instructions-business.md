@@ -6,7 +6,8 @@ For calls the help desk can't take during business hours. Decided 2026-12-15: it
 Setup (built 2026-12-16 via the 3CX API; **nothing routes to it yet**): 3CX AI Agent ext 8101 "Conquest Help Desk
 Overflow" (user Id 295, Personal Assistant, copied from 8100: voice marin, knowledge sources, recording on, 15 min max,
 spam/no-response end the call), Assistant For = ext 5001 "Help Desk Manager" (Id 293; no device, voicemail off, every
-route in every status → queue 8006). AI unavailable → queue 8006. Added to outbound rule 50 "Block AI agent 8100" so it
+route in every status → **Matt Teli's cell 678-770-6393**; changed from 8006 on 2026-12-16: it's mostly needed when IT
+is in a meeting). AI unavailable → ext 5001 (Matt's cell). Added to outbound rule 50 "Block AI agent 8100" so it
 can't dial out. Interrupt rule:
 "The caller says it is an emergency." No after-hours rate during business hours. The Worker makes the Accelo tickets and
 Slack posts from its calls (Worker setting OVERFLOW_AGENT_EXT=8101), labeled "help desk overflow".
@@ -99,6 +100,6 @@ Never treat silence as an emergency. This doesn't apply after you've started a t
 ## Test checklist (business hours, with 8003 set to "On break"; call 770-299-4626 → help desk option)
 - [ ] Greeting: "helping other customers", not "office is closed"
 - [ ] Non-emergency: contact details, one "what's going on" question, the notes question, the overflow closing line
-- [ ] Emergency: no rate question; "connecting you to a manager"; rings the managers queue (8006)
+- [ ] Emergency: no rate question; "connecting you to a manager"; rings Matt Teli's cell (warn him first)
 - [ ] Asks for a person → takes the details and notes who they asked for; doesn't transfer
 - [ ] Slack/Accelo: labeled "help desk overflow", not "after-hours"

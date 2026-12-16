@@ -232,10 +232,11 @@ describe("business-hours overflow agent", () => {
     const t = { recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", overflow: true };
     const body = ticketBody(t);
     expect(body).toContain("help desk couldn't take");
-    expect(body).toContain("Outcome: EMERGENCY – help desk overflow – NO ONE ANSWERED");
+    expect(body).toContain("Outcome: EMERGENCY – help desk overflow – sent to Matt Teli's cell");
     expect(body).not.toContain("after-hours rate");
     const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, overflow: true, ticketId: null, ticketUrl: null });
-    expect(text.startsWith("<!channel> :rotating_light: *Help desk overflow EMERGENCY")).toBe(true);
+    expect(text.startsWith(":rotating_light: *Help desk overflow emergency* – transferred to Matt Teli's cell")).toBe(true);
+    expect(text).not.toContain("<!channel>");
     const plain = details();
     const msg = emergencyMessage({ cls: classify(plain, false, "business"), details: plain, callerId: null, startedAt: null, match, overflow: true, ticketId: null, ticketUrl: null });
     expect(msg.text).toContain("*Help desk overflow call*");

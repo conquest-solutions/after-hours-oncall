@@ -35,9 +35,9 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   const d = a.details;
   const head = a.overflow
     ? a.cls.outcome === "emergency_unanswered"
-      ? "<!channel> :rotating_light: *Help desk overflow EMERGENCY – NO ONE ANSWERED* (the managers queue didn't pick up)"
+      ? ":rotating_light: *Help desk overflow emergency* – transferred to Matt Teli's cell. Check with him that he took it."
       : a.cls.outcome === "emergency_answered"
-        ? ":rotating_light: *Help desk overflow emergency* (transferred to the managers, answered)"
+        ? ":rotating_light: *Help desk overflow emergency* (transferred, answered)"
         : !d
           ? ":warning: *Help desk overflow call with no transcript.* Listen to the recording."
           : ":telephone_receiver: *Help desk overflow call* (the help desk was on break). Ticket for the help desk."
