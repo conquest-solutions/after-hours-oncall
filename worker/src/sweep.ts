@@ -5,7 +5,7 @@ import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { hubClients } from "./hubClients";
 import { matchCaller } from "./match";
-import { humanAnswered, isTestCall, outsideLegs, Pbx, type AgentRecording } from "./pbx";
+import { isTestCall, outsideLegs, Pbx, whoAnswered, type AgentRecording } from "./pbx";
 import { emergencyMessage, fallbackMessage, postSlack, testTag, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, reportRaw, type SweepHealth } from "./health";
@@ -136,11 +136,12 @@ async function handle(
   const test = isTestCall(segments, testDids(env));
   const overflow = isOverflow(env, rec.ToDn);
   const agentExt = overflow ? env.OVERFLOW_AGENT_EXT!.trim() : env.AI_AGENT_EXT;
-  const answered = humanAnswered(
+  const answeredBy = whoAnswered(
     segments,
     agentExt,
     env.IGNORE_DNS.split(",").map((s) => s.trim()).filter(Boolean),
   );
+  const answered = answeredBy !== null;
 
   let details: CallDetails | null = null;
   let cls: Classification;
@@ -201,6 +202,7 @@ async function handle(
     overflow,
     sentOutside,
     test,
+    answeredBy,
   };
   const issue = {
     title: ticketTitle(input),
@@ -221,6 +223,7 @@ async function handle(
       match,
       overflow,
       sentOutside,
+      answeredBy,
       ticketId,
       ticketUrl: ticketId ? `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${ticketId}` : null,
     });

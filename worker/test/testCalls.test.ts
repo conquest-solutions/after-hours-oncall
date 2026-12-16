@@ -30,3 +30,31 @@ describe("test calls", () => {
     expect(testTag("<!channel> hi", false, false)).toBe("<!channel> hi");
   });
 });
+
+import { whoAnswered } from "../src/pbx";
+import { emergencyMessage } from "../src/slack";
+import { classify } from "../src/classify";
+import { ticketBody } from "../src/ticket";
+
+describe("who answered", () => {
+  const s = (dn: string, answered: boolean, name: string | null = null): CallSegment => ({
+    StartTime: null, Answered: answered, SourceDn: null, SourceCallerId: null, DestinationDn: dn,
+    DestinationCallerId: dn, DestinationDisplayName: name, Reason: null,
+  });
+  it("names the person, not the queue or ring group they answered through", () => {
+    expect(whoAnswered([s("8100", true), s("5000", false), s("8010", true, "On-Call (8010)"), s("3001", true, "Thomas Rowlinson (3001)")], "8100", [])).toBe("Thomas Rowlinson (3001)");
+  });
+  it("a caller waiting in queue 8006 who hangs up is not 'answered'", () => {
+    expect(whoAnswered([s("8100", true), s("8006", true, "On-Call (After Hours Management) (8006)")], "8100", [])).toBeNull();
+  });
+  it("shows in the ticket and the Slack post", () => {
+    const d = { title: "x", caller_name: null, company: null, callback_number: null, email: null, problem: "p",
+      who_or_what_affected: null, device_or_system: null, when_started: null, error_message: null, best_callback_time: null,
+      emergency_requested: true, rate_accepted: true, transfer_attempted: true, spam_or_wrong_number: false, notes: null };
+    const cls = classify(d, true, null);
+    const match = { method: "placeholder" as const, companyId: "1", companyName: "X", affiliationId: null, contactName: null };
+    const by = "Thomas Rowlinson (3001)";
+    expect(ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", answeredBy: by })).toContain(`Answered by: ${by}`);
+    expect(emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, answeredBy: by, ticketId: null, ticketUrl: null }).text).toContain(`answered by ${by}`);
+  });
+});

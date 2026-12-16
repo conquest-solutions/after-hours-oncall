@@ -194,16 +194,31 @@ export function isTestCall(segments: CallSegment[], dids: string[]): boolean {
 }
 
 export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): boolean {
+  return whoAnswered(segments, aiExt, ignoreDns) !== null;
+}
+
+/**
+ * 8xxx on this PBX are system numbers, never a person: ring groups (8000, 8010, 8911), menus (8002, 8007, 8008),
+ * queues (8003, 8005, 8006) and AI agents (8100, 8101). 3CX logs a queue as "answered" while the caller waits in
+ * it, so a queue segment must not count as a person picking up. 7xxx are conference rooms.
+ */
+const isSystemDn = (dn: string | null) => /^[78]\d{3}$/.test(dn ?? "");
+
+/** The person who picked up after the hand-off, e.g. "Thomas Rowlinson (3001)", or null if nobody did. */
+export function whoAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): string | null {
   const skip = new Set([aiExt, ...ignoreDns]);
-  return segments.some(
+  const s = segments.find(
     (s) =>
       s.Answered === true &&
       !skip.has(s.DestinationDn ?? "") &&
+      !isSystemDn(s.DestinationDn) &&
       !isEmergencyNumber(s.DestinationCallerId) &&
       !isEmergencyNumber(s.DestinationDn) &&
       !isVoicemail(s) &&
       !isExternal(s),
   );
+  if (!s) return null;
+  return s.DestinationDisplayName?.trim() || (s.DestinationDn ? `ext ${s.DestinationDn}` : "someone");
 }
 
 /** Outside numbers we know by name (last 10 digits). */

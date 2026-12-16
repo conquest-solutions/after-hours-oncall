@@ -15,6 +15,8 @@ export interface EmergencyAlert {
   match: Match;
   /** Taken by the business-hours overflow agent. */
   overflow?: boolean;
+  /** Who picked up after the hand-off, e.g. "Thomas Rowlinson (3001)". */
+  answeredBy?: string | null;
   /** Outside numbers the call was sent to (e.g. Matt Teli's cell). */
   sentOutside?: string[];
   ticketId: string | null; // null in dry run
@@ -37,7 +39,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
     ? a.cls.outcome === "emergency_unanswered"
       ? ":rotating_light: *Help desk overflow emergency* – transferred to Matt Teli's cell. Check with him that he took it."
       : a.cls.outcome === "emergency_answered"
-        ? ":rotating_light: *Help desk overflow emergency* (transferred, answered)"
+        ? `:rotating_light: *Help desk overflow emergency* (answered by ${esc(a.answeredBy || "someone")})`
         : !d
           ? ":warning: *Help desk overflow call with no transcript.* Listen to the recording."
           : ":telephone_receiver: *Help desk overflow call* (the help desk was on break). Ticket for the help desk."
@@ -50,7 +52,7 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
       : a.cls.outcome === "rate_unconfirmed"
         ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
         : a.cls.outcome === "emergency_answered"
-          ? ":rotating_light: *After-hours emergency* (answered by on-call)"
+          ? `:rotating_light: *After-hours emergency* (answered by ${esc(a.answeredBy || "on-call")})`
           : !d
             ? ":warning: *After-hours call with no transcript.* Listen to the recording: it may or may not be an emergency."
             : ":telephone_receiver: *After-hours call* (not an emergency). Ticket for the help desk.";

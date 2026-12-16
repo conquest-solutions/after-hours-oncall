@@ -52,6 +52,8 @@ export interface TicketInput {
   pbxHost: string;
   /** Taken by the business-hours overflow agent (help desk on break), not the after-hours agent. */
   overflow?: boolean;
+  /** Who picked up after the hand-off, e.g. "Thomas Rowlinson (3001)". */
+  answeredBy?: string | null;
   /** Came in on the test number or from an internal extension. */
   test?: boolean;
   /** Outside numbers the call was sent to (e.g. Matt Teli's cell): answered or voicemail can't be told apart. */
@@ -79,6 +81,7 @@ export function ticketBody(t: TicketInput): string {
     ``,
     line("Outcome", label(t)),
     line("Emergency", d ? (t.overflow && OVERFLOW_NOTE[t.cls.outcome]) || EMERGENCY_NOTE[t.cls.outcome] : null),
+    line("Answered by", t.cls.outcome === "emergency_answered" ? t.answeredBy : null),
     line("Sent to an outside number", outsideNote(t.sentOutside)),
     line("Call time", easternTime(t.startedAt)),
     line("Called from (reference only, not used for matching)", t.callerId),
