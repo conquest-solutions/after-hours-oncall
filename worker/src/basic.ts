@@ -212,9 +212,11 @@ export function basicExtract(transcript: string, agentExt: string): CallDetails 
   const nameParts = clean(lastTurn.name ?? "").split(/\s*,\s*/).filter(Boolean);
   const nameSaid = nameParts.length ? nameParts[0] : null;
   const companySaid = companyRaw ? clean(companyRaw.replace(/[\d\s]{3,}$/, "")) : "";
-  const company = /[A-Za-z]/.test(companySaid)
+  const company = (/[A-Za-z]/.test(companySaid)
     ? companySaid
-    : nameParts.length > 1 ? clean(nameParts.slice(1).join(", ")) : null;
+    : nameParts.length > 1 ? clean(nameParts.slice(1).join(", ")) : null)
+    // "Comcast Solutions. Yes" (confirming as they go) → "Comcast Solutions".
+    ?.replace(/[\s.,]+(yes|yeah|yep|correct|right|that'?s right)[.!]?$/i, "") || null;
 
   const emergencyAnswer = lastAnswer.emergency ? clean(lastAnswer.emergency) : null;
   const emergency = changedToEmergency || (emergencyAnswer ? yesNo(emergencyAnswer) === true : false);

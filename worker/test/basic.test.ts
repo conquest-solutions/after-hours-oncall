@@ -190,3 +190,17 @@ describe("spoken email with words and numbers", () => {
     expect(spokenEmail("It's s smith at smith farm supply dot com")).toBe("ssmith@smithfarmsupply.com");
   });
 });
+
+describe("company said with the name", () => {
+  it("drops a trailing yes", () => {
+    const t = [
+      "[00:00:01] [AI (8100)]: May I have your name?",
+      "[00:00:05] [Caller (7705550100)]: Tom Rollinson, Comcast Solutions. Yes.",
+      "[00:00:08] [AI (8100)]: Thanks, Tom. What's your company name?",
+      "[00:00:10] [Caller (7705550100)]: 1-800-432-1000.",
+    ].join("\n");
+    const d = basicExtract(t, "8100");
+    expect(d.caller_name).toBe("Tom Rollinson");
+    expect(d.company).toBe("Comcast Solutions");
+  });
+});
