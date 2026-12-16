@@ -61,6 +61,9 @@ webhook for that channel); until then they post in the on-call channel with @cha
       Needs its own replacement.
 
 ## 5. Cutover (needs approval, after hours)
+- [ ] Slack: during testing every Worker post goes to #github-after-hours-oncall (SLACK_WEBHOOK_URL changed 2026-12-16).
+      Before go-live, put the on-call channel's webhook back in `SLACK_WEBHOOK_URL` (paste it straight into Cloudflare) so
+      emergency @channel alerts reach the techs and managers. Remove the old webhook pasted in chat.
 - [ ] AI agent fallback (Options → AI unavailable): 8007 → ring group 8010 (decided 2026-12-15), once the on-call sync keeps 8010's
       members current. Then the answering service can be cancelled. The Worker already posts Slack @channel for every call
       the agent didn't answer (caller, time, where 3CX sent it; no ticket is made for those).
