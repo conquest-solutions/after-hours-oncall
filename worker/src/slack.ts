@@ -52,7 +52,9 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
       : a.cls.outcome === "rate_unconfirmed"
         ? ":warning: *Caller asked for an emergency, but the after-hours rate wasn't confirmed* (no transfer). Please review."
         : a.cls.outcome === "emergency_answered"
-          ? `:rotating_light: *After-hours emergency* (answered by ${esc(a.answeredBy || "on-call")})`
+          ? `:rotating_light: *After-hours emergency* (answered by ${esc(a.answeredBy || "on-call")})${
+              a.cls.rateNotAccepted ? ". :warning: The caller never clearly accepted the after-hours rate: confirm before billing." : ""
+            }`
           : !d
             ? ":warning: *After-hours call with no transcript.* Listen to the recording: it may or may not be an emergency."
             : ":telephone_receiver: *After-hours call* (not an emergency). Ticket for the help desk.";

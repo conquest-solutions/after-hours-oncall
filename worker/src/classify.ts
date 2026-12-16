@@ -18,6 +18,8 @@ export interface Classification {
   issueType: number;
   priority: number;
   needsPaging: boolean;
+  /** Answered by a person although the caller never clearly accepted the after-hours rate (the agent transferred anyway). */
+  rateNotAccepted?: boolean;
 }
 
 /** Overnight call: `rate` says whether that night's version asked for the after-hours rate. */
@@ -45,6 +47,14 @@ export function classify(
   // Overnight nobody is rung. An emergency needs a yes to the rate only on nights that ask for it.
   if (overnight && d.emergency_requested && (!overnight.rate || d.rate_accepted === true)) {
     return { outcome: "emergency_overnight", issueType: ISSUE_TYPE.emergency, priority: PRIORITY.urgent, needsPaging: true };
+  }
+  // The call log is the truth about the transfer: if a person picked up, it was an answered emergency, whatever the
+  // transcript says about the rate (2026-12-16: the agent transferred on "how much?").
+  if (d.emergency_requested && humanAnswered) {
+    return {
+      outcome: "emergency_answered", issueType: ISSUE_TYPE.emergency, priority: PRIORITY.high, needsPaging: false,
+      ...(d.rate_accepted === true ? {} : { rateNotAccepted: true }),
+    };
   }
   if (d.emergency_requested && d.rate_accepted === true) {
     return humanAnswered

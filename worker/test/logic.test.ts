@@ -6,7 +6,7 @@ import { matchCaller } from "../src/match";
 import { humanAnswered, outsideLegs, talkSeconds, type CallSegment } from "../src/pbx";
 import { dashedTail, last10, samePhone } from "../src/phone";
 import { emergencyMessage } from "../src/slack";
-import { ticketBody } from "../src/ticket";
+import { ticketBody, ticketTitle } from "../src/ticket";
 
 const details = (over: Partial<CallDetails> = {}): CallDetails => ({
   title: "Server down",
@@ -52,6 +52,13 @@ describe("classify", () => {
   it("declined rate → help desk", () => {
     expect(classify(details({ emergency_requested: true, rate_accepted: false }), false).outcome).toBe("rate_declined");
     expect(classify(details({ emergency_requested: true, rate_accepted: null }), false)).toMatchObject({ outcome: "rate_unconfirmed", priority: 2 });
+  });
+  it("trusts the call log: a person answered means answered, even without a yes to the rate", () => {
+    for (const rate of [null, false] as const) {
+      const c = classify(details({ emergency_requested: true, rate_accepted: rate }), true);
+      expect(c).toMatchObject({ outcome: "emergency_answered", issueType: 18, rateNotAccepted: true });
+    }
+    expect(classify(details({ emergency_requested: true, rate_accepted: true }), true).rateNotAccepted).toBeUndefined();
   });
   it("spam → no ticket", () => {
     expect(classify(details({ spam_or_wrong_number: true }), false).outcome).toBe("spam");
@@ -174,6 +181,20 @@ describe("declined emergency is noted", () => {
 
 describe("slack", () => {
   const match = { method: "phone" as const, companyId: "10", companyName: "Acme", affiliationId: "1", contactName: "Pat Smith" };
+  it("answered without a yes to the rate: says answered, and flags the rate", () => {
+    const d = details({ emergency_requested: true, rate_accepted: null, problem: "Phones are down" });
+    const cls = classify(d, true);
+    const t = { recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", answeredBy: "Joe Morrison (3000)" };
+    expect(ticketTitle(t)).toBe("EMERGENCY (answered) – after-hours rate NOT accepted on the call: " + (d.title ?? "Call from unknown number"));
+    const body = ticketBody(t);
+    expect(body).toContain("Answered by: Joe Morrison (3000)");
+    expect(body).toContain("never clearly accepted the after-hours rate");
+    expect(body).not.toContain("not transferred");
+    const { text } = emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, answeredBy: "Joe Morrison (3000)", ticketId: null, ticketUrl: null });
+    expect(text).toContain("answered by Joe Morrison (3000)");
+    expect(text).toContain("never clearly accepted the after-hours rate");
+    expect(text).not.toContain("no transfer");
+  });
   it("unanswered emergency pings @channel and links the ticket", () => {
     const d = details({ emergency_requested: true, rate_accepted: true, transfer_attempted: true, problem: "Phones down <!channel>" });
     const { text } = emergencyMessage({

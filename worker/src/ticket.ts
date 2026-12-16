@@ -36,7 +36,9 @@ const OVERFLOW_NOTE: Partial<Record<Classification["outcome"], string>> = {
   non_emergency: "caller said NOT an emergency",
 };
 
-const label = (t: TicketInput) => (t.overflow && OVERFLOW_LABEL[t.cls.outcome]) || LABEL[t.cls.outcome];
+const RATE_FLAG = "after-hours rate NOT accepted on the call";
+const label = (t: TicketInput) =>
+  ((t.overflow && OVERFLOW_LABEL[t.cls.outcome]) || LABEL[t.cls.outcome]) + (t.cls.rateNotAccepted ? ` – ${RATE_FLAG}` : "");
 
 export interface TicketInput {
   recordingId: number;
@@ -80,7 +82,14 @@ export function ticketBody(t: TicketInput): string {
       : `Opened automatically from an after-hours call to the AI receptionist.`,
     ``,
     line("Outcome", label(t)),
-    line("Emergency", d ? (t.overflow && OVERFLOW_NOTE[t.cls.outcome]) || EMERGENCY_NOTE[t.cls.outcome] : null),
+    line(
+      "Emergency",
+      !d
+        ? null
+        : t.cls.rateNotAccepted
+          ? `caller asked for an emergency and was transferred and answered, but never clearly accepted the after-hours rate. Confirm the rate with them before billing`
+          : (t.overflow && OVERFLOW_NOTE[t.cls.outcome]) || EMERGENCY_NOTE[t.cls.outcome],
+    ),
     line("Answered by", t.cls.outcome === "emergency_answered" ? t.answeredBy : null),
     line("Sent to an outside number", outsideNote(t.sentOutside)),
     line("Call time", easternTime(t.startedAt)),
