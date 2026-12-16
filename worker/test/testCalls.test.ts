@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { slackUrlFor, testDids, type Env } from "../src/env";
 import { isTestCall, type CallSegment } from "../src/pbx";
 import { testTag } from "../src/slack";
+import { hungUpEarly } from "../src/sweep";
 
 const seg = (Reason: string): CallSegment => ({
   StartTime: null, Answered: true, SourceDn: null, SourceCallerId: null, DestinationDn: null,
@@ -67,5 +68,19 @@ describe("who answered", () => {
     const by = "Thomas Rowlinson (3001)";
     expect(ticketBody({ recordingId: 1, startedAt: null, callerId: null, callerIdName: null, details: d, summary: null, cls, match, pbxHost: "pbx", answeredBy: by })).toContain(`Answered by: ${by}`);
     expect(emergencyMessage({ cls, details: d, callerId: null, startedAt: null, match, answeredBy: by, ticketId: null, ticketUrl: null }).text).toContain(`answered by ${by}`);
+  });
+});
+
+describe("pocket dials", () => {
+  const at = (t: string, dn: string, r = "") => ({ ...seg(r), StartTime: t, DestinationDn: dn });
+  const start = new Date("2026-12-16T19:05:43Z");
+  it("ignores a short call that went nowhere", () => {
+    expect(hungUpEarly(2.4, [at("2026-12-16T19:05:40Z", "8101", "Ended by Joe Morrison (3000)")], "8101", start)).toBe(true);
+  });
+  it("still alerts when 3CX passed the caller on to the fallback", () => {
+    expect(hungUpEarly(1.5, [at("2026-12-16T19:05:40Z", "8101"), at("2026-12-16T19:05:45Z", "8007")], "8101", start)).toBe(false);
+  });
+  it("still alerts on a 5 s+ call with no transcript", () => {
+    expect(hungUpEarly(6, [at("2026-12-16T19:05:40Z", "8101")], "8101", start)).toBe(false);
   });
 });

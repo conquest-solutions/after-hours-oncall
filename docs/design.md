@@ -115,6 +115,8 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 ## Settings in 3CX (at cutover)
 - AI agent: no DID of its own (8002's after-hours route reaches it). Call Recording on. Spam → End Call.
   AI unavailable → 8007 (today's menu). Non-responsive → end the call. Customize Prompt = `docs/ai-agent/instructions.md`.
+  A call under 5 s with no transcript that went nowhere after the AI (pocket dial, instant hang-up) is ignored: no
+  ticket, no Slack (decided 2026-12-16). A short call that 3CX passed on to the fallback still posts the "AI didn't answer" alert.
 - Notify Boss email → a heads-up mailbox, **not** support@. The Worker creates the tickets, so there are no duplicates.
 - Ext 5000: recording on (all calls); forwarding managed by the Worker. Every busy / no-answer / not-registered route
   goes on to 8006, never to a voicemail box.

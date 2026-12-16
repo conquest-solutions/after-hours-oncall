@@ -5,7 +5,7 @@ import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { hubClients } from "./hubClients";
 import { matchCaller, splitName } from "./match";
-import { isTestCall, outsideLegs, Pbx, whoAnswered, type AgentRecording } from "./pbx";
+import { isTestCall, outsideLegs, Pbx, whoAnswered, type AgentRecording, type CallSegment } from "./pbx";
 import { emergencyMessage, fallbackMessage, postSlack, testTag, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, reportRaw, type SweepHealth } from "./health";
@@ -118,6 +118,10 @@ async function handle(
           new Date(ended.getTime() + 60_000),
         )
       : [];
+    const agentExt = rec.ToDn ?? env.AI_AGENT_EXT;
+    if (hungUpEarly(lengthS, seg, agentExt, new Date(rec.StartTime ?? rec.EndTime))) {
+      return { recordingId: rec.Id, action: "skipped", detail: `caller hung up after ${lengthS.toFixed(1)} s (pocket dial / hang-up): ignored` };
+    }
     return {
       recordingId: rec.Id,
       action: "skipped",
@@ -315,4 +319,19 @@ async function fallbackDest(env: Env, agentExt: string): Promise<FallbackDest | 
   } catch {
     return null;
   }
+}
+
+/** Calls shorter than this with nowhere else to go are pocket dials or instant hang-ups (decided 2026-12-16). */
+export const MIN_CALL_S = 5;
+
+/**
+ * A pocket dial or instant hang-up: under MIN_CALL_S and the call never went anywhere after the AI. When the AI
+ * fails to start, 3CX passes the caller on to the agent's fallback, which shows up as a later leg: that still alerts.
+ */
+export function hungUpEarly(lengthS: number, segments: CallSegment[], agentExt: string, started: Date): boolean {
+  if (lengthS >= MIN_CALL_S) return false;
+  const from = started.getTime() - 5_000;
+  return !segments.some(
+    (g) => g.DestinationDn && g.DestinationDn !== agentExt && (!g.StartTime || new Date(g.StartTime).getTime() >= from),
+  );
 }
