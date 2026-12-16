@@ -18,6 +18,18 @@ export interface Match {
   contactEmail?: string | null;
   /** How a Hub match was made, e.g. Hub: “three alliance” ≈ “CBRE - 3 Alliance Center” (0.93). */
   via?: string;
+  /** For a company-only match: "created" = the Worker added the caller as a new Accelo contact; "test" = it would have
+   *  (test calls don't touch client contacts); "failed" = it tried and Accelo refused. */
+  newContact?: "created" | "test" | "failed";
+}
+
+/** First and last name from what the caller said, or null if it doesn't look like a person's name. */
+export function splitName(raw: string | null | undefined): { first: string; last: string } | null {
+  const words = (raw ?? "").replace(/[^\p{L}\p{M}' .-]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 4) return null;
+  if (words.some((w) => /^(unknown|none|n\/a|caller|anonymous|not|given)$/i.test(w))) return null;
+  const cap = (w: string) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w);
+  return { first: cap(words[0]), last: words.slice(1).map(cap).join(" ") };
 }
 
 export interface Caller {

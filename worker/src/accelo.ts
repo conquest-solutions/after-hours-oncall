@@ -24,6 +24,15 @@ export interface NewIssue {
   description: string;
 }
 
+export interface NewContact {
+  companyId: string;
+  first: string;
+  last: string;
+  phone: string | null;
+  email: string | null;
+  comments: string;
+}
+
 /** The read side used by matching; an interface so tests can fake it. */
 export interface AcceloDirectory {
   searchAffiliations(text: string): Promise<Affiliation[]>;
@@ -100,6 +109,25 @@ export class Accelo implements AcceloDirectory {
   async ping(): Promise<void> {
     const c = await this.call<{ id: string } | null>("GET", `companies/${this.env.ACCELO_PLACEHOLDER_COMPANY_ID}?_fields=id`);
     if (!c?.id) throw new Error(`placeholder company ${this.env.ACCELO_PLACEHOLDER_COMPANY_ID} not found`);
+  }
+
+  /** Adds a person as a new contact at a company; Accelo makes their affiliation with it. Returns that affiliation id. */
+  async createContact(c: NewContact): Promise<string> {
+    const form: Record<string, string> = { company_id: c.companyId, firstname: c.first, surname: c.last, comments: c.comments };
+    if (c.phone) form.phone = c.phone;
+    if (c.email) form.email = c.email;
+    const made = await this.call<{ id: string; default_affiliation?: string | { id: string } }>(
+      "POST",
+      "contacts?_fields=id,default_affiliation",
+      form,
+    );
+    const d = made.default_affiliation;
+    const aff = typeof d === "object" && d ? d.id : d;
+    if (aff && aff !== "0") return String(aff);
+    const q = new URLSearchParams({ _filters: `contact(${made.id}),company(${c.companyId})`, _fields: "id", _limit: "1" });
+    const list = await this.call<{ id: string }[]>("GET", `affiliations?${q}`);
+    if (!list?.[0]?.id) throw new Error(`contact ${made.id} created but no affiliation found`);
+    return list[0].id;
   }
 
   async createIssue(i: NewIssue): Promise<string> {

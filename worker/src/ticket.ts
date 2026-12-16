@@ -107,10 +107,20 @@ export function ticketBody(t: TicketInput): string {
     line("Matched via", t.match.via),
     line("Accelo contact phone", t.match.contactPhone),
     line("Accelo contact email", t.match.contactEmail),
-    COMPANY_ONLY.includes(t.match.method)
-      ? "needs-triage: requester not matched to a contact. Fix the company/contact before working the ticket."
-      : null,
+    ...contactNote(t.match),
     line("3CX recording", `https://${t.pbxHost}/#/office/recordings (id ${t.recordingId})`),
   ];
   return rows.filter((r) => r !== null).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+/** The triage lines for how the ticket's contact was chosen. */
+export function contactNote(m: Match): string[] {
+  if (m.newContact === "created") {
+    return [`needs-triage: ${m.contactName} wasn't in Accelo, so they were added as a new contact at ${m.companyName || "this company"}. Check it isn't a duplicate of an existing contact.`];
+  }
+  if (!COMPANY_ONLY.includes(m.method)) return [];
+  const rows = ["needs-triage: requester not matched to a contact. Fix the company/contact before working the ticket."];
+  if (m.newContact === "test") rows.push("Test call: no contact was created. A real call would add the caller as a new contact at this company.");
+  if (m.newContact === "failed") rows.push("Adding the caller as a new Accelo contact failed, so Accelo used the company's default contact.");
+  return rows;
 }

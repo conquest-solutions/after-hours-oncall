@@ -4,13 +4,14 @@ import { isDryRun, isOverflow, num, slackUrlFor, testDids, type Env } from "./en
 import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { hubClients } from "./hubClients";
-import { matchCaller } from "./match";
+import { matchCaller, splitName } from "./match";
 import { isTestCall, outsideLegs, Pbx, whoAnswered, type AgentRecording } from "./pbx";
 import { emergencyMessage, fallbackMessage, postSlack, testTag, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, reportRaw, type SweepHealth } from "./health";
 import { promptModeAt, recordOvernight } from "./overnight";
 import { savedShifts } from "./shiftNotice";
+import { easternTime } from "./phone";
 
 export interface SweepResult {
   recordingId: number;
@@ -187,6 +188,37 @@ async function handle(
     details?.company ? await hubClients(env) : [],
   );
   if (!match.companyId) throw new Error("caller not matched and ACCELO_PLACEHOLDER_COMPANY_ID is not set");
+
+  // Company found but not the person: add them as a new contact there, so Accelo doesn't put the ticket on the company's
+  // default contact (decided 2026-12-16). Not for test calls (they'd add junk contacts to client companies) or dry runs.
+  const person = splitName(details?.caller_name);
+  if ((match.method === "company" || match.method === "hub") && !match.affiliationId && person) {
+    if (test) match.newContact = "test";
+    else if (!dry) {
+      const key = `contact:${rec.Id}`; // a retried sweep reuses the contact instead of adding it twice
+      try {
+        let aff = await env.STATE.get(key);
+        if (!aff) {
+          const fromId = rec.FromCallerNumber?.replace(/\D/g, "") ?? "";
+          aff = await accelo.createContact({
+            companyId: match.companyId,
+            first: person.first,
+            last: person.last,
+            phone: details?.callback_number ?? (fromId.length >= 10 ? fromId : null),
+            email: details?.email ?? null,
+            comments: `Added by the after-hours AI receptionist from a call on ${easternTime(rec.StartTime)} (3CX recording ${rec.Id}). Check for duplicates.`,
+          });
+          await env.STATE.put(key, aff, { expirationTtl: 30 * 24 * 3600 });
+        }
+        match.affiliationId = aff;
+        match.contactName = `${person.first} ${person.last}`.trim();
+        match.newContact = "created";
+      } catch (e) {
+        match.newContact = "failed";
+        console.log(JSON.stringify({ job: "ticket-sweep", recordingId: rec.Id, contactError: String(e) }));
+      }
+    }
+  }
 
   const input: TicketInput = {
     recordingId: rec.Id,

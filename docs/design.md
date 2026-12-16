@@ -91,6 +91,12 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
      needs triage). Ambiguous names ("Playcore", "Peachtree") pick nobody. The ticket's "Matched via" line shows the alias
      and score.
   5. no match → placeholder company **"After-Hours – Unmatched Caller"**, tag `needs-triage`
+- **Company matched (steps 3–4) but not the person** (decided 2026-12-16): the Worker adds the caller as a new Accelo
+  contact at that company (name as given, callback number or caller ID, email if given) and puts the ticket on them.
+  Without this Accelo puts the ticket on the company's default contact (a test ticket landed on a CBRE contact who never
+  called). The ticket says "needs-triage: … added as a new contact … check it isn't a duplicate". Not done for test calls
+  (no junk contacts at clients; the ticket says what a real call would do) or when no usable name was given. If Accelo
+  refuses, the ticket notes it and falls back to the company's default contact.
 - **Create the ticket.** One ticket per 3CX call: the Worker checks the call ID so it never creates two.
 
   | Case | Type | Priority |
