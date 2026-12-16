@@ -72,7 +72,9 @@ describe("alerting", () => {
     });
     const env = { STATE: kv(), SLACK_WEBHOOK_URL: "https://hooks.example/x" } as unknown as Env;
     const bad: Check[] = [{ name: "accelo", ok: false, detail: "Accelo token: HTTP 401", fix: "check keys" }];
-    await reportChecks(env, bad, new Date("2026-12-15T17:00:00Z"));
+    await reportChecks(env, bad, new Date("2026-12-15T16:50:00Z")); // 1st failure: quiet
+    await reportChecks(env, bad, new Date("2026-12-15T16:55:00Z")); // 2nd: quiet
+    await reportChecks(env, bad, new Date("2026-12-15T17:00:00Z")); // 3rd in a row: alert
     await reportChecks(env, bad, new Date("2026-12-15T17:05:00Z")); // no repeat
     await reportChecks(env, bad, new Date("2026-12-15T19:05:00Z")); // reminder
     await reportChecks(env, [{ name: "accelo", ok: true, detail: "Accelo API keys work." }], new Date("2026-12-15T19:10:00Z"));
@@ -80,6 +82,19 @@ describe("alerting", () => {
     expect(posts[0]).toContain("After-hours system problem:* Accelo token: HTTP 401");
     expect(posts[1]).toContain("still broken");
     expect(posts[2]).toContain("recovered");
+  });
+  it("a blip (fewer than 3 failures in a row) posts nothing, not even a recovery", async () => {
+    const posts: string[] = [];
+    vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => { posts.push(String(init.body)); return new Response("ok"); });
+    const env = { STATE: kv(), SLACK_WEBHOOK_URL: "https://hooks.example/x" } as unknown as Env;
+    const bad: Check[] = [{ name: "3cx", ok: false, detail: "3CX token: HTTP 520" }];
+    const good: Check[] = [{ name: "3cx", ok: true, detail: "3CX API key works." }];
+    await reportChecks(env, bad, new Date("2026-12-16T07:10:00Z"));
+    await reportChecks(env, bad, new Date("2026-12-16T07:15:00Z"));
+    await reportChecks(env, good, new Date("2026-12-16T07:20:00Z"));
+    await reportChecks(env, bad, new Date("2026-12-16T07:25:00Z")); // count restarted
+    await reportChecks(env, bad, new Date("2026-12-16T07:30:00Z"));
+    expect(posts).toEqual([]);
   });
   it("falls back to an Accelo ticket when Slack fails", async () => {
     const urls: string[] = [];
@@ -93,7 +108,7 @@ describe("alerting", () => {
       STATE: kv(), SLACK_WEBHOOK_URL: "https://hooks.example/x", ACCELO_DEPLOYMENT: "x", ACCELO_CLIENT_ID: "a",
       ACCELO_CLIENT_SECRET: "b", ACCELO_PLACEHOLDER_COMPANY_ID: "1", ACCELO_PLACEHOLDER_AFFILIATION_ID: "2",
     } as unknown as Env;
-    await reportChecks(env, [{ name: "3cx", ok: false, detail: "3CX token: HTTP 400" }], NOW);
+    for (let i = 0; i < 3; i++) await reportChecks(env, [{ name: "3cx", ok: false, detail: "3CX token: HTTP 400" }], NOW);
     expect(urls.some((u) => u.endsWith("/api/v0/issues"))).toBe(true);
   });
 });

@@ -223,7 +223,7 @@ story = [
     KeepTogether([
         Paragraph("8. Monitoring", H2),
         table(checks, [1.3, 5.7]),
-        Paragraph("Failures post to Slack with a fix, remind every 2 h, and post a recovery note. If Slack itself fails, the "
+        Paragraph("A check that fails 3 runs in a row (10–15 min) posts to Slack with a fix; one-off blips stay quiet. It reminds every 2 h, and post a recovery note. If Slack itself fails, the "
                   "Worker opens an Accelo ticket instead.", BODY),
     ]),
 

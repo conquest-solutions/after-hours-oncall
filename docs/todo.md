@@ -37,7 +37,7 @@ is live (every minute). Real after-hours calls still go to the answering service
 
 ## 4. Decisions still open
 - [ ] Rotate HUB_API_KEY (it was pasted in chat): new key straight into Cloudflare, then `POST /schedule/sync` to check.
-- [x] Health monitor: checks every 5 min (keys, ring group, Hub schedule, today's shift, sweep); Slack alerts, 2-h reminders, recovery notes; Accelo ticket if Slack fails.
+- [x] Health monitor: checks every 5 min (keys, ring group, Hub schedule, today's shift, sweep); Slack alert after 3 failures in a row (blips stay quiet), 2-h reminders, recovery notes; Accelo ticket if Slack fails.
 - [x] Slack note at each shift start: who's on call and who ring group 8010 actually rings (flags a mismatch until the sync is built).
 - [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
 - [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,

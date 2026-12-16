@@ -104,12 +104,15 @@ export async function applyPromptMode(env: Env, shifts: Shift[], now = new Date(
     await env.STATE.put("prompt:mode", mode);
     await env.STATE.put("prompt:switched", JSON.stringify({ mode, at: now.toISOString() }));
     await env.STATE.delete("prompt:fail-alerted");
+    await env.STATE.delete("prompt:fails");
     console.log(JSON.stringify({ event: "prompt_switched", mode }));
     return { action: "switched", mode };
   } catch (e) {
-    // Retries every minute; Slack hears about it once per 2 hours.
+    // Retries every minute. Slack hears about it after 3 failures in a row (a 3CX blip stays quiet), then once per 2 hours.
+    const fails = Number((await env.STATE.get("prompt:fails")) ?? 0) + 1;
+    await env.STATE.put("prompt:fails", String(fails), { expirationTtl: 3600 });
     const alerted = await env.STATE.get("prompt:fail-alerted");
-    if (!alerted) {
+    if (!alerted && fails >= 3) {
       await env.STATE.put("prompt:fail-alerted", now.toISOString(), { expirationTtl: 2 * 3600 });
       const what = mode === "day" ? "back to the day version" : "to overnight mode (no transfers)";
       const { reportEvent } = await import("./health"); // lazy: health imports this module

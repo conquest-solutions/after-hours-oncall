@@ -210,12 +210,23 @@ interface AlertState {
 }
 
 /** Post new failures, 2-hourly reminders and recoveries. Returns the messages it sent. */
+/** A check must fail this many runs in a row (checks run every 5 min) before Slack hears about it: blips stay quiet. */
+export const FAILS_BEFORE_ALERT = 3;
+
 export async function reportChecks(env: Env, checks: Check[], now = new Date()): Promise<string[]> {
   const sent: string[] = [];
   for (const c of checks) {
     const key = `alert:${c.name}`;
     const raw = await env.STATE.get(key);
     const prev: AlertState | null = raw ? JSON.parse(raw) : null;
+    const failKey = `fails:${c.name}`;
+    if (c.ok) {
+      await env.STATE.delete(failKey);
+    } else if (!prev) {
+      const fails = Number((await env.STATE.get(failKey)) ?? 0) + 1;
+      await env.STATE.put(failKey, String(fails), { expirationTtl: 3600 });
+      if (fails < FAILS_BEFORE_ALERT) continue;
+    }
     if (!c.ok) {
       const due = !prev || now.getTime() - new Date(prev.lastSent).getTime() >= REMIND_MS || prev.detail !== c.detail;
       if (!due) continue;
