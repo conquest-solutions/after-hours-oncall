@@ -33,8 +33,8 @@ Admin → Integrations → AI → **Add Agent → Personal Assistant**
 - **Agent Type:** select the knowledge source; Welcome Message = the greeting from `instructions.md`.
 - **Call Screening:**
   - Notify Boss (default) → email the screening message (during the test; at cutover, to a heads-up mailbox)
-  - Urgent – Interrupt Boss → topic: "The caller has an emergency that cannot wait until the next business day AND has explicitly said
-    yes to the after-hours emergency rate."
+  - Urgent – Interrupt Boss → topic (the Worker sets it; `DAY_INTERRUPT` in `worker/src/overnight.ts`): "The caller says it is an
+    emergency AND their latest answer was a clear yes to the after-hours emergency rate. A question such as "how much?" is not a yes."
   - Block Call → telemarketing, robocalls
 - **Options:** Non Responsive → voicemail 5000 (or end the call); **AI unavailable → 8007**.
 - **AI Prompt → Customize Prompt:** paste `instructions.md` (between the `---` lines).

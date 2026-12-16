@@ -21,7 +21,9 @@ export const OVERNIGHT_START = 22 * 60;
 export const OVERNIGHT_END = 8 * 60;
 
 /** The day agent's Interrupt rule, as set in 3CX (see docs/ai-agent/setup.md). */
-export const DAY_INTERRUPT = "The caller says it is an emergency AND has explicitly said yes to the after-hours emergency rate.";
+export const DAY_INTERRUPT =
+  "The caller says it is an emergency AND their latest answer was a clear yes to the after-hours emergency rate. " +
+  "A question such as \"how much?\" is not a yes.";
 
 export type PromptMode = "day" | "overnight_rate" | "overnight_norate";
 

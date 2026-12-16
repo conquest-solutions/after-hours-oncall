@@ -72,8 +72,10 @@ Then end the call. Don't read the details back again, and don't ask if they're s
 <!-- rate -->
 2. Say exactly: "Please note any emergency services provided will be billed at our after-hours rate.
    Do you accept the emergency after-hours rate?"
-3. Go on only after a clear yes ("yes", "I accept", "that's fine"). For anything unclear ("how much?", "maybe", "I guess"),
-   repeat the statement once and ask: "Can you confirm, yes or no?"
+3. Go on only after a clear yes ("yes", "I accept", "that's fine"). A question is never a yes.
+   If they ask "how much?" or anything about the price, say: "I don't have the rate details, but our on-call team
+   can go over them with you. Do you accept the emergency after-hours rate, yes or no?" and wait for the answer.
+   For anything else unclear ("maybe", "I guess"), ask: "Can you confirm, yes or no?"
    On no: say "No problem, I'll put this in as a normal ticket." Then ask once: "Is there anything else you'd like me
    to note on the ticket?" Wait for their answer, then close with the exact closing line from step 3a.
 4. On yes, say exactly: "Thank you. I've marked this as an emergency. Our on-call team will call you back in the morning."
