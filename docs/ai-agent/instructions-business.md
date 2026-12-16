@@ -5,7 +5,7 @@ For calls the help desk can't take during business hours. Decided 2026-12-15: it
 
 Setup (built 2026-12-16 via the 3CX API; **nothing routes to it yet**): 3CX AI Agent ext 8101 "Conquest Help Desk
 Overflow" (user Id 295, Personal Assistant, copied from 8100: voice marin, knowledge sources, recording on, 15 min max,
-spam/no-response end the call), Assistant For = ext 5001 "Help Desk Manager" (Id 293; no device, voicemail off, every
+spam/no-response end the call), Assistant For = ext 5001 "General Manager" (Id 293; no device, voicemail off, every
 route in every status → **Matt Teli's cell 678-770-6393**; changed from 8006 on 2026-12-16: it's mostly needed when IT
 is in a meeting). AI unavailable → ext 5001 (Matt's cell). Added to outbound rule 50 "Block AI agent 8100" so it
 can't dial out. Interrupt rule:
