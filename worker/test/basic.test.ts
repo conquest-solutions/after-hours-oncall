@@ -181,3 +181,12 @@ describe("caller's name", () => {
     expect(d.caller_name).toBe("Hank");
   });
 });
+
+describe("spoken email with words and numbers", () => {
+  it("joins every word and turns number words into digits", () => {
+    expect(spokenEmail("j morrison three eleven at g mail dot com.")).toBe("jmorrison311@gmail.com");
+    expect(spokenEmail("Joseph dot morrison at g mail dot com.")).toBe("joseph.morrison@gmail.com");
+    expect(spokenEmail("my email is bob at acme dot com")).toBe("bob@acme.com");
+    expect(spokenEmail("It's s smith at smith farm supply dot com")).toBe("ssmith@smithfarmsupply.com");
+  });
+});

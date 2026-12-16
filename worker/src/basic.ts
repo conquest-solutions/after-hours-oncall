@@ -79,9 +79,17 @@ export function spokenEmail(text: string): string | null {
   if (at < 0) return null;
   const m = /^(\s+at\s+|@)/.exec(t.slice(at))!;
   // Local part: the words just before "at" (spoken letters are joined: "s smith" → "ssmith").
-  const DIGIT: Record<string, string> = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+  const DIGIT: Record<string, string> = {
+    zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9",
+    ten: "10", eleven: "11", twelve: "12", thirteen: "13", fourteen: "14", fifteen: "15", sixteen: "16", seventeen: "17",
+    eighteen: "18", nineteen: "19", twenty: "20", thirty: "30", forty: "40", fifty: "50", sixty: "60", seventy: "70",
+    eighty: "80", ninety: "90",
+  };
   const localWords = t
     .slice(0, at)
+    // Lead-ins aren't part of the address: "my email is", "it's", "email address is".
+    .replace(/^.*?\b(?:e-?mail(?: address)?|address)(?: is|'s)?\s+/, "")
+    .replace(/^\s*(?:it'?s|it is|that'?s|that is|sure|yes|yeah)\s+/, "")
     .replace(/\s+dot\s+/g, ".")
     .trim()
     .split(/\s+/)
@@ -91,9 +99,8 @@ export function spokenEmail(text: string): string | null {
   const rest = t.slice(at + m[0].length).replace(/\s+dot\s+/g, ".").replace(/[.?!]+$/, "");
   const dm = /^([a-z0-9 -]+(?:\.[a-z0-9 -]+)*\.(?:com|net|org|us|edu|gov|biz|info|co|io|me))\b/.exec(rest.trim());
   if (!dm) return null;
-  // Keep only the last word of the local part if earlier words aren't single letters ("my email is bob").
-  const lw = localWords.filter((w, i) => w.length === 1 || i === localWords.length - 1 || localWords.slice(i + 1).every((x) => x.length === 1));
-  const local = lw.join("").replace(/\.dot\./g, ".").replace(/\s+/g, "");
+  // All the words, joined: "j morrison three eleven" → jmorrison311.
+  const local = localWords.join("").replace(/\.dot\./g, ".").replace(/\s+/g, "");
   const domain = dm[1].replace(/\s+/g, "");
   return local ? `${local.replace(/\s+dot\s+/g, ".")}@${domain}` : null;
 }
