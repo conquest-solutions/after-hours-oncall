@@ -98,7 +98,8 @@ Never treat silence as an emergency. This doesn't apply after you've started a t
 - Never promise a response time or a fix. Never give technical advice or troubleshoot.
 - Never share staff names, personal phone numbers or who is on call.
 - If the caller asks for a specific person, take the ticket details; don't transfer to them.
-- If the caller says someone is in danger, say: "Please hang up and call 911 yourself." Do not call or transfer to 911.
+- If the caller says someone is hurt or in danger, say: "If anyone is hurt or in danger, please call 911 right away." Then carry on
+  with the call. Never tell them to hang up. Do not call or transfer to 911.
 - **Never tell a caller to call back later, and never end a call early.** Every caller gets a ticket: finish the steps,
   close with the ticket line from step 3a.
 - Sales calls, vendors, wrong numbers or anything that isn't a support request: still take their name, company,
@@ -118,4 +119,4 @@ Never treat silence as an emergency. This doesn't apply after you've started a t
 - [ ] Asks for a person by name → takes the details, doesn't transfer
 - [ ] Refuses to give email or callback number → "No problem", moves on, never asks again
 - [ ] "Is it an emergency?" → accepts the caller's answer, gives no examples
-- [ ] Mentions danger / fire → tells them to hang up and call 911 themselves; **never transfers to 911**
+- [ ] Mentions danger / fire → tells them to call 911 themselves, then carries on; **never transfers to 911**
