@@ -9,7 +9,7 @@ import { isTestCall, outsideLegs, Pbx, whoAnswered, type AgentRecording } from "
 import { emergencyMessage, fallbackMessage, postSlack, testTag, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, reportRaw, type SweepHealth } from "./health";
-import { promptModeAt, recordOvernight } from "./overnight";
+import { modeAt, recordOvernight } from "./overnight";
 import { savedShifts } from "./shiftNotice";
 import { easternTime } from "./phone";
 
@@ -170,7 +170,7 @@ async function handle(
       cls = classify(details, answered, "business");
     } else {
       // Which agent version took the call: overnight versions never transfer.
-      const at = promptModeAt(new Date(rec.StartTime ?? rec.EndTime), await savedShifts(env));
+      const at = await modeAt(env, new Date(rec.StartTime ?? rec.EndTime), await savedShifts(env));
       overnightMorning = at.morning;
       cls = classify(details, answered, at.mode === "day" ? null : { rate: at.mode === "overnight_rate" });
     }

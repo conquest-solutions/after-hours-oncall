@@ -51,6 +51,26 @@ export function promptModeAt(at: Date, shifts: Shift[]): { mode: PromptMode; mor
   return { mode: morningOff(morning, shifts) ? "overnight_rate" : "overnight_norate", morning };
 }
 
+/**
+ * A temporary override for testing, set by hand in KV: `prompt:force` = {"mode":"overnight_norate","until":"<ISO>",
+ * "morning":"YYYY-MM-DD"} (give it an expiry). Until then the agent runs that version and calls are treated as taken by
+ * it; afterwards everything goes back to the clock on its own.
+ */
+export async function modeAt(env: Env, at: Date, shifts: Shift[]): Promise<{ mode: PromptMode; morning: string | null }> {
+  const raw = await env.STATE.get("prompt:force");
+  if (raw) {
+    try {
+      const f = JSON.parse(raw) as { mode: PromptMode; until: string; morning?: string };
+      if (f.mode in MODES && at.getTime() < new Date(f.until).getTime()) {
+        return { mode: f.mode, morning: f.mode === "day" ? null : (f.morning ?? null) };
+      }
+    } catch {
+      // a bad override is ignored
+    }
+  }
+  return promptModeAt(at, shifts);
+}
+
 /** Which known version the agent has now, or null if it's been edited by hand (or the repo changed). */
 export function liveMode(s: AgentSettings): PromptMode | null {
   for (const [mode, v] of Object.entries(MODES) as [PromptMode, (typeof MODES)[PromptMode]][]) {
@@ -79,7 +99,7 @@ export interface SwapResult {
  * isn't one of the repo's versions (a hand edit); the health check reports that instead.
  */
 export async function applyPromptMode(env: Env, shifts: Shift[], now = new Date()): Promise<SwapResult> {
-  const { mode } = promptModeAt(now, shifts);
+  const { mode } = await modeAt(env, now, shifts);
   if (env.PROMPT_SWAP === "off") return { action: "off", mode };
   if ((await env.STATE.get("prompt:mode")) === mode) return { action: "none", mode };
   const pbx = new Pbx(env);

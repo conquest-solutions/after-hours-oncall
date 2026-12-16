@@ -8,7 +8,7 @@ import type { Env } from "./env";
 import { Pbx } from "./pbx";
 import { easternNow, shifts, type ScheduleEntry } from "./schedule";
 import { esc, postSlack } from "./slack";
-import { liveMode, promptModeAt, type PromptMode } from "./overnight";
+import { liveMode, modeAt, type PromptMode } from "./overnight";
 import { savedShifts } from "./shiftNotice";
 
 export interface Check {
@@ -161,8 +161,8 @@ export async function runChecks(env: Env, now = new Date()): Promise<Check[]> {
     checks.push(
       promptCheck(
         liveMode(settings),
-        promptModeAt(now, sh).mode,
-        promptModeAt(new Date(now.getTime() - 3 * 60_000), sh).mode,
+        (await modeAt(env, now, sh)).mode,
+        (await modeAt(env, new Date(now.getTime() - 3 * 60_000), sh)).mode,
         env.PROMPT_SWAP === "off",
       ),
     );
