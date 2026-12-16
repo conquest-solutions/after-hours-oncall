@@ -10,6 +10,10 @@ is live (every minute). Real after-hours calls still go to the answering service
       `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
 
 ## 2. Remaining agent tests (call 770-299-4626)
+Test calls (on 770-299-4626, or dialed from a 3CX extension) are tagged "TEST CALL" in Slack and "TEST –" in the ticket
+title. They go to a separate test channel once the Worker secret `SLACK_TEST_WEBHOOK_URL` is set (a Slack incoming
+webhook for that channel); until then they post in the on-call channel with @channel shown as text (no ping).
+
 - [ ] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
 - [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@channel` about 3–4 min after.
 - [ ] Silence after the greeting.

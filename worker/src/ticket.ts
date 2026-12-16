@@ -52,6 +52,8 @@ export interface TicketInput {
   pbxHost: string;
   /** Taken by the business-hours overflow agent (help desk on break), not the after-hours agent. */
   overflow?: boolean;
+  /** Came in on the test number or from an internal extension. */
+  test?: boolean;
   /** Outside numbers the call was sent to (e.g. Matt Teli's cell): answered or voicemail can't be told apart. */
   sentOutside?: string[];
 }
@@ -64,7 +66,7 @@ export function outsideNote(sentOutside: string[] | undefined): string | null {
 
 export function ticketTitle(t: TicketInput): string {
   const subject = t.details?.title ?? `Call from ${t.callerId ?? "unknown number"}`;
-  return `${label(t)}: ${subject}`.slice(0, 120);
+  return `${t.test ? "TEST – " : ""}${label(t)}: ${subject}`.slice(0, 120);
 }
 
 export function ticketBody(t: TicketInput): string {

@@ -19,6 +19,10 @@ export interface Env {
   /** Optional. Set it to read transcripts with Claude; without it the rule-based reader is used. */
   ANTHROPIC_API_KEY?: string;
   SLACK_WEBHOOK_URL: string; // incoming webhook for the on-call channel (secret)
+  /** Optional incoming webhook for a test channel (secret). Test calls post there instead of the on-call channel. */
+  SLACK_TEST_WEBHOOK_URL?: string;
+  /** Test phone numbers (comma-separated, +1 form as the 3CX call log shows the DID). Default: +17702994626. */
+  TEST_DIDS?: string;
   RUN_TOKEN: string;
   /** Conquest Hub API key (X-API-Key): the Worker reads the on-call schedule with it. */
   HUB_API_KEY?: string;
@@ -37,6 +41,13 @@ export const agentExts = (env: Env): string[] =>
 /** True when this call was taken by the business-hours overflow agent. */
 export const isOverflow = (env: Env, toDn: string | null | undefined): boolean =>
   !!env.OVERFLOW_AGENT_EXT?.trim() && toDn === env.OVERFLOW_AGENT_EXT.trim();
+
+export const testDids = (env: Env): string[] =>
+  (env.TEST_DIDS ?? "+17702994626").split(",").map((s) => s.trim()).filter(Boolean);
+
+/** Where a call's Slack post goes: the test channel for test calls when one is set, else the on-call channel. */
+export const slackUrlFor = (env: Env, test: boolean): string =>
+  (test && env.SLACK_TEST_WEBHOOK_URL) || env.SLACK_WEBHOOK_URL;
 
 /** Anything other than an explicit "0" is a dry run. */
 export const isDryRun = (env: Env): boolean => env.DRY_RUN !== "0";

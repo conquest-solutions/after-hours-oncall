@@ -1,12 +1,12 @@
 import { Accelo } from "./accelo";
 import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify";
-import { isDryRun, isOverflow, num, type Env } from "./env";
+import { isDryRun, isOverflow, num, slackUrlFor, testDids, type Env } from "./env";
 import { extractCallDetails, type CallDetails } from "./extract";
 import { basicExtract } from "./basic";
 import { hubClients } from "./hubClients";
 import { matchCaller } from "./match";
-import { humanAnswered, outsideLegs, Pbx, type AgentRecording } from "./pbx";
-import { emergencyMessage, fallbackMessage, postSlack, type FallbackDest } from "./slack";
+import { humanAnswered, isTestCall, outsideLegs, Pbx, type AgentRecording } from "./pbx";
+import { emergencyMessage, fallbackMessage, postSlack, testTag, type FallbackDest } from "./slack";
 import { ticketBody, ticketTitle, type TicketInput } from "./ticket";
 import { reportEvent, reportRaw, type SweepHealth } from "./health";
 import { promptModeAt, recordOvernight } from "./overnight";
@@ -20,7 +20,7 @@ export interface SweepResult {
   /** Dry run only: the ticket and Slack post it would have made, kept for review. */
   preview?: { issue: unknown; slack: unknown };
   /** Set when the AI agent didn't start and 3CX sent the caller to the agent's fallback. */
-  fallback?: { callerId: string | null; startedAt: string | null; agentExt: string };
+  fallback?: { callerId: string | null; startedAt: string | null; agentExt: string; test?: boolean };
 }
 
 const KEEP = 30 * 24 * 3600; // remember handled calls for 30 days
@@ -81,7 +81,9 @@ export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> 
     for (const r of fallbacks) {
       const f = r.fallback!;
       if (!dests.has(f.agentExt)) dests.set(f.agentExt, await fallbackDest(env, f.agentExt));
-      await reportRaw(env, fallbackMessage({ ...f, dest: dests.get(f.agentExt) ?? null }).text, "ai-fallback");
+      const text = fallbackMessage({ ...f, dest: dests.get(f.agentExt) ?? null }).text;
+      if (f.test) await postSlack(slackUrlFor(env, true), { text: testTag(text, true, !!env.SLACK_TEST_WEBHOOK_URL) });
+      else await reportRaw(env, text, "ai-fallback");
     }
   }
 
@@ -106,11 +108,19 @@ async function handle(
   // recording has no transcript. That caller is on the old night path, so no ticket from here.
   const lengthS = rec.StartTime ? (ended.getTime() - new Date(rec.StartTime).getTime()) / 1000 : Infinity;
   if (!transcript && lengthS < 10) {
+    const seg = rec.FromCallerNumber
+      ? await pbx.segmentsFrom(rec.FromCallerNumber, new Date(rec.StartTime ?? rec.EndTime), new Date(ended.getTime() + 60_000))
+      : [];
     return {
       recordingId: rec.Id,
       action: "skipped",
       detail: `agent didn't start (${lengthS.toFixed(1)} s, no transcript): fallback`,
-      fallback: { callerId: rec.FromCallerNumber, startedAt: rec.StartTime, agentExt: rec.ToDn ?? env.AI_AGENT_EXT },
+      fallback: {
+        callerId: rec.FromCallerNumber,
+        startedAt: rec.StartTime,
+        agentExt: rec.ToDn ?? env.AI_AGENT_EXT,
+        test: isTestCall(seg, testDids(env)),
+      },
     };
   }
   if (!transcript && ageMin < num(env.TRANSCRIPT_WAIT_MIN, 2)) {
@@ -123,6 +133,7 @@ async function handle(
   const windowEnd = new Date(started.getTime() + num(env.ANSWER_WINDOW_MIN, 45) * 60_000);
   const segments = rec.FromCallerNumber ? await pbx.segmentsFrom(rec.FromCallerNumber, started, windowEnd) : [];
   const sentOutside = outsideLegs(segments);
+  const test = isTestCall(segments, testDids(env));
   const overflow = isOverflow(env, rec.ToDn);
   const agentExt = overflow ? env.OVERFLOW_AGENT_EXT!.trim() : env.AI_AGENT_EXT;
   const answered = humanAnswered(
@@ -189,6 +200,7 @@ async function handle(
     pbxHost: env.PBX_HOST,
     overflow,
     sentOutside,
+    test,
   };
   const issue = {
     title: ticketTitle(input),
@@ -200,8 +212,8 @@ async function handle(
   };
   const summary = `${cls.outcome} → ${match.companyName || match.companyId} via ${match.method}: ${issue.title}`;
 
-  const alert = (ticketId: string | null) =>
-    emergencyMessage({
+  const alert = (ticketId: string | null) => {
+    const m = emergencyMessage({
       cls,
       details,
       callerId: rec.FromCallerNumber,
@@ -212,6 +224,8 @@ async function handle(
       ticketId,
       ticketUrl: ticketId ? `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${ticketId}` : null,
     });
+    return { text: testTag(m.text, test, !!env.SLACK_TEST_WEBHOOK_URL) };
+  };
 
   if (dry) {
     console.log(JSON.stringify({ job: "ticket-sweep", dry: true, recordingId: rec.Id, wouldCreate: issue }));
@@ -230,7 +244,7 @@ async function handle(
   // The ticket exists now; a Slack failure must not lead to a second ticket on the next run.
   try {
     if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
-    await postSlack(env.SLACK_WEBHOOK_URL, alert(ticketId));
+    await postSlack(slackUrlFor(env, test), alert(ticketId));
   } catch (e) {
     detail += ` (Slack alert failed: ${String(e)})`;
     await reportEvent(env, `Couldn't post the Slack alert for ticket #${ticketId}: ${String(e)}`);
@@ -240,6 +254,7 @@ async function handle(
       ticketId,
       title: issue.title,
       callback: details?.callback_number ?? rec.FromCallerNumber ?? null,
+      test,
     });
   }
   return { recordingId: rec.Id, action: "created", detail, ticketId };

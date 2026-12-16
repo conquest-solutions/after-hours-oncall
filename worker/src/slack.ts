@@ -79,6 +79,13 @@ export function emergencyMessage(a: EmergencyAlert): { text: string } {
   return { text: lines.filter(Boolean).join("\n") };
 }
 
+/**
+ * Marks a test call's post so nobody acts on it. Without a test channel the post lands in the on-call channel,
+ * so @channel is shown as text there instead of pinging everyone.
+ */
+export const testTag = (text: string, test: boolean, hasTestChannel = true): string =>
+  !test ? text : `:test_tube: *TEST CALL*\n${hasTestChannel ? text : text.replace(/<!channel>/g, "(@channel)")}`;
+
 export async function postSlack(webhookUrl: string, body: { text: string }): Promise<void> {
   const res = await fetch(webhookUrl, {
     method: "POST",

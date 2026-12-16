@@ -183,6 +183,16 @@ export class Pbx {
  * queue agents counts. A leg to an outside number never counts: 3CX can't tell a person from that phone's voicemail
  * (decided 2026-12-15, e.g. 8006 ending on Matt Teli's cell). Those legs are listed by `outsideLegs` instead.
  */
+/**
+ * A test call: it came in on a test number ("Via trunk: Telnyx (+17702994626)" in the call log),
+ * or it never touched a trunk (dialed from a 3CX extension, e.g. a test of 8101). No call log rows → not a test.
+ */
+export function isTestCall(segments: CallSegment[], dids: string[]): boolean {
+  if (!segments.length) return false;
+  if (segments.some((s) => dids.some((d) => s.Reason?.includes(`(${d})`)))) return true;
+  return !segments.some((s) => s.Reason?.includes("Via trunk"));
+}
+
 export function humanAnswered(segments: CallSegment[], aiExt: string, ignoreDns: string[]): boolean {
   const skip = new Set([aiExt, ...ignoreDns]);
   return segments.some(

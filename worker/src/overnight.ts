@@ -1,5 +1,5 @@
 import { Accelo } from "./accelo";
-import type { Env } from "./env";
+import { slackUrlFor, type Env } from "./env";
 import { Pbx, type AgentSettings } from "./pbx";
 import {
   DAY_FIRST_MESSAGE,
@@ -10,7 +10,7 @@ import {
   OVERNIGHT_RATE_PROMPT,
 } from "./prompts.generated";
 import { easternNow, SHIFT, type Shift } from "./schedule";
-import { esc, postSlack } from "./slack";
+import { esc, postSlack, testTag } from "./slack";
 
 /**
  * Overnight mode (10 PM–8 AM ET, decided 2026-12-14): nobody is rung. The Worker swaps the AI agent's prompt,
@@ -127,6 +127,7 @@ export interface OvernightItem {
   ticketId: string;
   title: string;
   callback: string | null;
+  test?: boolean;
 }
 
 export async function recordOvernight(env: Env, morning: string, item: OvernightItem): Promise<void> {
@@ -156,10 +157,20 @@ export async function morningReminder(env: Env, now = new Date()): Promise<strin
   await env.STATE.put(flag, now.toISOString(), { expirationTtl: 3 * 86400 });
   if (!open.length) return null;
   const url = (id: string) => `https://${env.ACCELO_DEPLOYMENT}.accelo.com/?action=view_issue&id=${id}`;
-  const text =
-    `<!channel> :sunrise: *Overnight emergencies to call back this morning (${open.length}):*\n` +
-    open.map((i) => `• <${url(i.ticketId)}|#${i.ticketId}> ${esc(i.title)}${i.callback ? ` (callback ${esc(i.callback)})` : ""}`).join("\n") +
-    "\n_The callers were told we'd call back in the morning._";
-  await postSlack(env.SLACK_WEBHOOK_URL, { text });
-  return text;
+  const texts: string[] = [];
+  // Real and test calls are listed separately; test calls go to the test channel when one is set.
+  for (const test of [false, true]) {
+    const items = open.filter((i) => !!i.test === test);
+    if (!items.length) continue;
+    const text = testTag(
+      `<!channel> :sunrise: *Overnight emergencies to call back this morning (${items.length}):*\n` +
+        items.map((i) => `• <${url(i.ticketId)}|#${i.ticketId}> ${esc(i.title)}${i.callback ? ` (callback ${esc(i.callback)})` : ""}`).join("\n") +
+        "\n_The callers were told we'd call back in the morning._",
+      test,
+      !!env.SLACK_TEST_WEBHOOK_URL,
+    );
+    await postSlack(slackUrlFor(env, test), { text });
+    texts.push(text);
+  }
+  return texts.join("\n\n") || null;
 }
