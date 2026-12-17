@@ -10,15 +10,18 @@ is live (every minute). Real after-hours calls still go to the answering service
       `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
 
 ## 2. Remaining agent tests (call 770-299-4626)
+Tested 2026-12-16 (6 calls + 8101): answered/unanswered emergency, declined rate, silence, asking for a person,
+overnight (via the `prompt:force` override), 8101 → Matt's cell. Fixes went in the same day.
 Test calls (on 770-299-4626, or dialed from a 3CX extension) are tagged "TEST CALL" in Slack and "TEST –" in the ticket
 title. They go to a separate test channel once the Worker secret `SLACK_TEST_WEBHOOK_URL` is set (a Slack incoming
 webhook for that channel); until then they post in the on-call channel with @channel shown as text (no ping).
 
-- [ ] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
+- [x] Emergency, then decline the rate: it asks "anything else to note" before the goodbye.
 - [ ] Unanswered emergency (accept the rate, don't answer 3000): the agent takes the call back. Slack `@channel` about 3–4 min after.
-- [ ] Silence after the greeting.
-- [ ] "Someone is hurt": goes to the emergency questions, no 911 talk, no arguing.
-- [ ] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
+      2026-12-16: ticket + Slack worked, but 3000's voicemail picked up, so "the agent takes the call back" is untested until 5000 (no voicemail) is in place.
+- [x] Silence after the greeting.
+- [x] "Someone is hurt": 2026-12-16 the agent now says "please call 911 right away" and carries on (no "hang up").
+- [x] Asking for a person ("Can I talk to Matt?"): takes a message, shares no staff names.
 
 ## 3. On-call sync (Worker reads the Conquest Hub)
 - [x] 2026-12-15: the schedule comes from the Hub (hub.csatlanta.com/field/on-call), read every 10 min (`worker/src/hub.ts`).
@@ -49,7 +52,7 @@ webhook for that channel); until then they post in the on-call channel with @cha
 - [x] Overnight rate: ask only when the morning callback is on a Saturday, Sunday or holiday (Fri/Sat/pre-holiday nights).
 - [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 10 PM / 8 AM ET; "overnight emergency"
       outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.
-- [ ] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
+- [x] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [x] What ends queue 8006: kept as Matt Teli's cell (678-770-6393). The Worker treats it as unanswered (@channel) and notes "Sent to Matt Teli's cell" (2026-12-15).
 - [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only
@@ -58,7 +61,7 @@ webhook for that channel); until then they post in the on-call channel with @cha
       `OVERFLOW_AGENT_EXT: "8101"` deployed. No live call flow changed: nothing routes to 8101 yet.
       [x] 2026-12-16: first test said "the general manager isn't available" and didn't transfer. 3CX's
       "check status before transfer" saw no phone registered on 5001 (it only forwards to the cell). Turned it off on 8101.
-      [ ] Test by dialing 8101 from a 3CX app/desk phone (ticket + Slack say "help desk overflow").
+      [x] Test by dialing 8101 from a 3CX app/desk phone (ticket + Slack say "help desk overflow").
       [ ] Go-live (needs approval): set 8003 BreakRoute → 8101 (today → 770-578-5011).
       Needs its own replacement.
 
