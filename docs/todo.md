@@ -6,6 +6,8 @@ is live (every minute). Real after-hours calls still go to the answering service
 ## 1. Housekeeping (Joe)
 - [ ] Move or close test tickets #282132 and #282136 (filed under "After-Hours – Unmatched Caller"). Close the other test tickets from 2026-12-14 too.
 - [x] Turn the 3CX admin IP restriction back on (done 2026-12-14).
+      Back on again 2026-12-17 (it had been off for testing). The Worker still reaches 3CX; a Claude session
+      in the cloud gets HTTP 403 until its address is allowed, so 3CX changes from chat need it opened briefly.
 - [ ] Rotate the 3CX `anservice` API secret and regenerate the Slack webhook (both were pasted in chat). Update the Worker secrets
       `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
 
@@ -28,7 +30,7 @@ webhook for that channel); until then they post in the on-call channel with @cha
       The Google Sheet and its Apps Script are retired; POST /schedule accepts and ignores the old script (200) so its watchdog stays quiet. Friday 5–10 PM and holidays handled.
 - [ ] 2027 shifts need adding in the Hub (none yet). Only warned about on the day, by design.
 - [x] SCHEDULE_TOKEN Worker secret deleted (2026-12-15).
-- [ ] Delete the Apps Script triggers on the sheet (Extensions → Apps Script → Triggers). Joe's Google login only; harmless until then.
+- [x] Delete the Apps Script triggers on the sheet (Extensions → Apps Script → Triggers). Joe's Google login only. Done 2026-12-17.
 - [x] Ring group **8010 "On-Call"** created 2026-12-14 (Id 291): Ring All, 60 s (raised from 30 s on 2026-12-15), no answer → queue 8006. Member: 3000 (Joe) for testing; the Worker will set the on-call tech. Nothing routes to it yet.
 - [ ] Test before cutover: extensions forward to voicemail after 20 s, but calls through a ring group or queue should ignore
       the member's own forwarding. Call 8010 (member 3000), let it ring: it must go to 8006, not 3000's voicemail.
