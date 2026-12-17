@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 import type { Env } from "./env";
 import { Pbx, type RingGroupInfo } from "./pbx";
 import { postSlack } from "./slack";
@@ -97,6 +98,7 @@ export async function shiftStartNotice(env: Env, now = new Date()): Promise<stri
   try {
     rg = await new Pbx(env).ringGroup(RING_GROUP);
   } catch (e) {
+    reportFailure("ring_group_failed");
     err = String(e);
   }
   const status = await readStatuses(env, shiftMembers(s));
@@ -123,6 +125,7 @@ export async function shiftStartTest(env: Env, now = new Date()): Promise<string
   try {
     rg = await new Pbx(env).ringGroup(RING_GROUP);
   } catch (e) {
+    reportFailure("ring_group_failed");
     err = String(e);
   }
   const text =
@@ -136,6 +139,7 @@ async function readStatuses(env: Env, numbers: string[]): Promise<Record<string,
   try {
     return await new Pbx(env).statuses(numbers);
   } catch {
+    reportFailure("statuses_failed");
     return {};
   }
 }
