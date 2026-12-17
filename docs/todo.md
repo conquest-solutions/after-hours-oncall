@@ -7,7 +7,8 @@ is live (every minute). Real after-hours calls still go to the answering service
 - [ ] Move or close test tickets #282132 and #282136 (filed under "After-Hours – Unmatched Caller"). Close the other test tickets from 2026-12-14 too.
 - [x] Turn the 3CX admin IP restriction back on (done 2026-12-14).
       Back on again 2026-12-17 (it had been off for testing). The Worker still reaches 3CX; a Claude session
-      in the cloud gets HTTP 403 until its address is allowed, so 3CX changes from chat need it opened briefly.
+      in the cloud connects from Anthropic's range (160.79.104.0/21, seen 160.79.106.x); 160.79.106.0/24 whitelisted
+      2026-12-17 so changes from chat work. Remove it later if you'd rather only open it when needed.
 - [ ] Rotate the 3CX `anservice` API secret and regenerate the Slack webhook (both were pasted in chat). Update the Worker secrets
       `PBX_CLIENT_SECRET` and `SLACK_WEBHOOK_URL` afterwards. Don't delete `anservice`: the Worker uses it.
 
