@@ -9,7 +9,7 @@ import type { Env } from "./env";
 
 const deps = (env: Env): CbsiDeps => {
   const accelo = new Accelo(env);
-  return { issuesSince: (s) => accelo.issuesSince(s), post: cbsiPoster(env) };
+  return { accelo, issuesSince: (s) => accelo.issuesSince(s), post: cbsiPoster(env) };
 };
 
 /** Constant-time string compare, for the webhook key. */

@@ -60,7 +60,7 @@ export class Accelo implements AcceloDirectory {
     return body.access_token;
   }
 
-  private async call<T>(method: "GET" | "POST", path: string, form?: Record<string, string>): Promise<T> {
+  private async call<T>(method: "GET" | "POST" | "PUT", path: string, form?: Record<string, string>): Promise<T> {
     const res = await fetch(`${this.base}/api/v0/${path}`, {
       method,
       headers: {
@@ -107,6 +107,10 @@ export class Accelo implements AcceloDirectory {
       if (batch.length < 100) break;
     }
     return out;
+  }
+
+  async setIssueContact(id: string, affiliationId: string): Promise<void> {
+    await this.call("PUT", `issues/${id}`, { affiliation_id: affiliationId });
   }
 
   async createIssue(i: NewIssue): Promise<string> {

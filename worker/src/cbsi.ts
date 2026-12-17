@@ -1,3 +1,5 @@
+import type { Accelo } from "./accelo";
+import { last10, samePhone } from "./phone";
 import type { Env } from "./env";
 import { num } from "./env";
 import { esc, postSlack } from "./slack";
@@ -8,7 +10,7 @@ import { esc, postSlack } from "./slack";
  * Pipedream workflow (Accelo create_issue webhook → TommyBot), which died in the Dec 4 2026 outage.
  *
  * This job polls Accelo instead of waiting for a webhook, so a missed delivery is picked up on the
- * next run. Each ticket is posted once (KV key per ticket). It only reads Accelo and only writes Slack.
+ * next run. Each ticket is posted once (KV key per ticket). Contact linking is best effort after delivery.
  * Dry run by default (CBSI_RELAY_DRY_RUN): logs the post it would make.
  */
 
@@ -23,6 +25,7 @@ export interface AcceloIssue {
 export type SlackTarget = "it-team" | "on-call";
 
 export interface CbsiDeps {
+  accelo: Pick<Accelo, "searchAffiliations" | "setIssueContact">;
   issuesSince(unixSec: number): Promise<AcceloIssue[]>;
   post(target: SlackTarget, body: { text: string }): Promise<void>;
 }
@@ -102,6 +105,24 @@ export function tidy(description: string): string {
     .trim();
 }
 
+/** Read the callback field only, excluding extensions and numbers in the message text. */
+export function cbsiPhone(description: string): string | null {
+  const fields = [...description.matchAll(/^[ \t]*(?:ph(?:one)?|callback|call back)[ \t]*#?[ \t]*:[ \t]*(.*)$/gim)];
+  if (fields.length !== 1) return null;
+  const number = fields[0][1].split(/(?:ext\.?|x)\s*\d/i)[0].trim();
+  if (!/^\+?1?[ ().\d-]+$/.test(number) || !/^1?\d{10}$/.test(number.replace(/\D/g, ""))) return null;
+  return last10(number);
+}
+
+async function lookupContact(accelo: CbsiDeps["accelo"], ten: string): Promise<string | null> {
+  // The last four digits stay contiguous across common phone formats. Never infer uniqueness
+  // from a full search page, or match on the suffix alone.
+  const rows = await accelo.searchAffiliations(ten.slice(-4));
+  if (rows.length >= 50) return null;
+  const ids = new Set(rows.filter(a => samePhone(a.phone, ten) || samePhone(a.mobile, ten)).map(a => a.id));
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
 /** Same opening as the old TommyBot post, with the message body (escaped) and a link to the ticket. */
 export function cbsiMessage(ticketId: string, description: string, ticketUrl: string | null): { text: string } {
   const lines = [
@@ -160,6 +181,7 @@ export async function relayCbsi(env: Env, deps: CbsiDeps, now = new Date()): Pro
       .filter((i) => isCbsiMessage(i.description, marker))
       .sort((a, b) => Number(a.date_submitted) - Number(b.date_submitted));
 
+    const contacts = new Map<string, string | null>();
     for (const issue of cbsi) {
       if (await env.STATE.get(prefix + issue.id)) continue;
       const msg = cbsiMessage(issue.id, issue.description, ticketUrl(env, issue.id));
@@ -179,6 +201,17 @@ export async function relayCbsi(env: Env, deps: CbsiDeps, now = new Date()): Pro
         oldestFailed = Math.min(oldestFailed, submitted);
         if (nowS - submitted >= alertAfterS) overdue.push(issue.id);
         run.results.push({ ticketId: issue.id, action: "error", detail: String(e) });
+        continue;
+      }
+
+      const ten = cbsiPhone(issue.description);
+      if (!ten) continue;
+      try {
+        if (!contacts.has(ten)) contacts.set(ten, await lookupContact(deps.accelo, ten));
+        const id = contacts.get(ten);
+        if (id) await deps.accelo.setIssueContact(issue.id, id);
+      } catch {
+        console.warn(JSON.stringify({ job: "cbsi-relay", event: "contact_link_failed", ticketId: issue.id }));
       }
     }
 

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  cbsiHealth, cbsiMessage, cbsiMissingConfig, cbsiPoster, isCbsiMessage, relayCbsi, tidy,
+  cbsiPhone, cbsiHealth, cbsiMessage, cbsiMissingConfig, cbsiPoster, isCbsiMessage, relayCbsi, tidy,
   type AcceloIssue, type CbsiDeps, type SlackTarget,
 } from "../src/cbsi";
 import type { Env } from "../src/env";
@@ -55,6 +55,7 @@ const issue = (id: string, agoMin: number, description = body("Pat Example")): A
 const deps = (issues: AcceloIssue[] | Error, failTargets: SlackTarget[] = []) => {
   const posts: { url: SlackTarget; text: string }[] = [];
   const d: CbsiDeps & { posts: typeof posts; sinces: number[] } = {
+    accelo: { searchAffiliations: vi.fn(async () => []), setIssueContact: vi.fn(async () => {}) },
     posts,
     sinces: [],
     async issuesSince(s) {
@@ -231,5 +232,57 @@ describe("cbsiPoster", () => {
     const p = cbsiPoster({} as Env);
     await expect(p("it-team", { text: "x" })).rejects.toThrow("SLACK_BOT_TOKEN");
     await expect(p("on-call", { text: "x" })).rejects.toThrow("SLACK_WEBHOOK_URL");
+  });
+});
+
+describe("CBSI contact linking", () => {
+  const row = {
+    id: "42", phone: "", mobile: "(555) 010-0000", email: "",
+    company: { id: "1", name: "Example" }, contact: { id: "2", firstname: "Pat", surname: "Example" },
+  };
+
+  it("normalizes callback fields without picking up other message digits", () => {
+    expect(cbsiPhone("Phone: +1 (555) 010-0000 ext. 123\r\nMessage: 5552223333")).toBe("5550100000");
+    expect(cbsiPhone("Ph#: 123\nMessage: 5552223333")).toBeNull();
+    expect(cbsiPhone("Ph#: 5552223333\nPh#: 5552224444")).toBeNull();
+  });
+
+  it("shares a lookup across tickets and writes only the exact affiliation once per ticket", async () => {
+    const { env } = makeEnv();
+    const d = deps([issue("1", 2), issue("2", 1)]);
+    vi.mocked(d.accelo.searchAffiliations).mockResolvedValue([row, { ...row, id: "43", mobile: "5553330000" }]);
+    await relayCbsi(env, d, NOW);
+    await relayCbsi(env, d, NOW);
+    expect(d.accelo.searchAffiliations).toHaveBeenCalledExactlyOnceWith("0000");
+    expect(vi.mocked(d.accelo.setIssueContact).mock.calls).toEqual([["1", "42"], ["2", "42"]]);
+  });
+
+  it("skips absent, ambiguous and potentially truncated matches", async () => {
+    for (const rows of [[], [row, { ...row, id: "43" }], Array(50).fill(row)]) {
+      const d = deps([issue("1", 1)]);
+      vi.mocked(d.accelo.searchAffiliations).mockResolvedValue(rows);
+      await relayCbsi(makeEnv().env, d, NOW);
+      expect(d.accelo.setIssueContact).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does no lookup in dry runs or without a callback", async () => {
+    const d = deps([issue("1", 1)]);
+    await relayCbsi(makeEnv({ CBSI_RELAY_DRY_RUN: "1" }).env, d, NOW);
+    expect(d.accelo.searchAffiliations).not.toHaveBeenCalled();
+    const missing = deps([issue("2", 1, "Message for 5011\nMessage: 5552223333")]);
+    await relayCbsi(makeEnv().env, missing, NOW);
+    expect(missing.accelo.searchAffiliations).not.toHaveBeenCalled();
+  });
+
+  it("keeps Slack delivery final when Accelo rejects the update", async () => {
+    const { env } = makeEnv();
+    const d = deps([issue("1", 1)]);
+    vi.mocked(d.accelo.searchAffiliations).mockResolvedValue([{ ...row, phone: row.mobile, mobile: "" }]);
+    vi.mocked(d.accelo.setIssueContact).mockRejectedValue(new Error("failed"));
+    await relayCbsi(env, d, NOW);
+    await relayCbsi(env, d, NOW);
+    expect(d.accelo.setIssueContact).toHaveBeenCalledOnce();
+    expect(d.posts).toHaveLength(1);
   });
 });

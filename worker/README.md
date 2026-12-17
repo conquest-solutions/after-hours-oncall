@@ -148,7 +148,10 @@ died in the 2026-12-04 Pipedream outage.
 4. Remembers each posted ticket for 30 days (`cbsi:posted:<id>`, or `cbsi:dry:<id>` in dry run). A failed post
    isn't remembered and the cursor stays behind it, so the next run retries it (up to 24 h back).
 
-It only reads Accelo and only writes to Slack.
+After Slack delivery, the relay searches Accelo once per distinct callback number per run.
+It searches by the last four digits and checks all ten digits against phone and mobile locally.
+Only a single matching affiliation on an incomplete page replaces the ticket contact.
+Dry runs skip linking. Lookup or update failures are logged without retrying the Slack post or contact change.
 
 **Accelo webhook.** The `create_issue` subscription points at
 `/accelo/issue-created?key=<ACCELO_WEBHOOK_KEY>`. The body is ignored: a hit only triggers an immediate run,
