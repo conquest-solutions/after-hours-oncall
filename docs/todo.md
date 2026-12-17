@@ -68,6 +68,11 @@ webhook for that channel); until then they post in the on-call channel with @cha
       Needs its own replacement.
 
 ## 5. Cutover (needs approval, after hours)
+- [ ] **Ext 5000 is live until cutover** (found 2026-12-17): 8007 option 1 → voicemail 5000 (emailed to support@);
+      option 2 → 8008 → ext 5000 → answering service 770-578-5011. Rename it, turn off its voicemail or change its routes only
+      in the same window as the 8002 switch, or use a new hand-off extension (e.g. 5002 "On-Call Technician" → 8010) and leave
+      5000 as the rollback path. The rehearsal on the test number was skipped (2026-12-17), so the first night is the first
+      end-to-end run of transfer → 8010 → 8006 → Matt's cell and "the agent takes the call back": watch it.
 - [ ] Slack: during testing every Worker post goes to #github-after-hours-oncall (SLACK_WEBHOOK_URL changed 2026-12-16).
       Before go-live, put the on-call channel's webhook back in `SLACK_WEBHOOK_URL` (paste it straight into Cloudflare) so
       emergency @channel alerts reach the techs and managers. Remove the old webhook pasted in chat.
