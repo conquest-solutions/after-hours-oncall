@@ -1,3 +1,4 @@
+import { instrument, reportFailure, sentryDsn, type Stage } from "./sentry";
 import type { Env } from "./env";
 import { sweep } from "./sweep";
 import { postSlack } from "./slack";
@@ -21,29 +22,37 @@ export function missingConfig(env: Env): string[] {
   });
 }
 
-export default {
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+export default instrument({
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const minute = new Date(event.scheduledTime).getUTCMinutes();
+    const jobs: Promise<void>[] = [];
+    function start(work: Promise<unknown>, stage: Stage, bestEffort = false) {
+      const job = work.then(() => undefined, (e) => {
+        reportFailure(stage);
+        if (!bestEffort) throw e;
+        console.log(JSON.stringify({ event: stage, error: String(e) }));
+      });
+      // Preserve Cloudflare's original waitUntil rejection semantics for sweep and checks.
+      ctx.waitUntil(job);
+      jobs.push(job);
+    }
+
     const missing = missingConfig(env);
     if (missing.length) {
+      reportFailure("not_configured");
       console.log(JSON.stringify({ event: "not_configured", missing }));
-      if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
-        ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));
-      }
-      return;
+    } else {
+      start(sweep(env), "sweep_failed");
+      // Overnight mode: swap the AI agent's version at 9 PM / 8 AM ET (9 AM on weekends and holidays); 8 AM reminder of overnight emergencies.
+      start(savedShifts(env).then((s) => applyPromptMode(env, s)), "prompt_swap_error", true);
+      start(morningReminder(env), "morning_reminder_error", true);
+      start(shiftStartNotice(env), "shift_notice_failed", true);
+      if (minute % 10 === 3) start(syncHub(env), "hub_sync_error", true);
     }
-    ctx.waitUntil(sweep(env).then(() => undefined));
-    // Overnight mode: swap the AI agent's version at 9 PM / 8 AM ET (9 AM on weekends and holidays); 8 AM reminder of overnight emergencies.
-    ctx.waitUntil(savedShifts(env).then((s) => applyPromptMode(env, s)).then(() => undefined, (e) => console.log(JSON.stringify({ event: "prompt_swap_error", error: String(e) }))));
-    ctx.waitUntil(morningReminder(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "morning_reminder_error", error: String(e) }))));
-    ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));
-    // Every 10 minutes: read the on-call schedule from the Hub (a failed read keeps the last good copy).
-    if (new Date(_event.scheduledTime).getUTCMinutes() % 10 === 3) {
-      ctx.waitUntil(syncHub(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "hub_sync_error", error: String(e) }))));
-    }
-    // Health checks every 5 minutes.
-    if (new Date(_event.scheduledTime).getUTCMinutes() % 5 === 0) {
-      ctx.waitUntil(runChecks(env).then((c) => reportChecks(env, c)).then(() => undefined));
-    }
+    if (minute % 5 === 0) start(runChecks(env).then((c) => reportChecks(env, c)), "checks_failed");
+
+    // Keep the SDK scope open until even the slowest sibling has reported.
+    if (sentryDsn(env)) await Promise.allSettled(jobs);
   },
 
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -72,6 +81,7 @@ export default {
         const recs = await new Pbx(env).agentRecordings(new Date(Date.now() - 6 * 3600_000));
         return Response.json({ ok: true, recordingsLast6h: recs.length });
       } catch (e) {
+        reportFailure("pbx_check_failed");
         return Response.json({ ok: false, error: String(e) }, { status: 502 });
       }
     }
@@ -140,6 +150,7 @@ export default {
       try {
         return Response.json({ ok: true, posted: await shiftStartTest(env) });
       } catch (e) {
+        reportFailure("shift_test_failed");
         return Response.json({ ok: false, error: String(e) }, { status: 500 });
       }
     }
@@ -176,4 +187,4 @@ export default {
 
     return new Response("not found", { status: 404 });
   },
-} satisfies ExportedHandler<Env>;
+});

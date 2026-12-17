@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 /**
  * Health monitor: everything that can quietly break the after-hours system.
  * Runs every 5 minutes from the cron. A failing check posts to Slack once, reminds every 2 hours while it stays
@@ -200,6 +201,7 @@ export async function runChecks(env: Env, now = new Date()): Promise<Check[]> {
 
   const rawSweep = await env.STATE.get("health:sweep");
   checks.push(...sweepCheck(rawSweep ? JSON.parse(rawSweep) : null, now));
+  if (checks.some((c) => !c.ok)) reportFailure("health_failed");
   return checks;
 }
 
@@ -264,6 +266,7 @@ async function alert(env: Env, text: string, c: Check): Promise<void> {
     await postSlack(env.SLACK_WEBHOOK_URL, { text });
     await env.STATE.delete("alert:slack-down");
   } catch (e) {
+    reportFailure("slack_failed");
     console.log(JSON.stringify({ event: "slack_failed", error: String(e), alert: text }));
     if (await env.STATE.get("alert:slack-down")) return;
     try {
@@ -280,6 +283,7 @@ async function alert(env: Env, text: string, c: Check): Promise<void> {
       });
       await env.STATE.put("alert:slack-down", new Date().toISOString(), { expirationTtl: 6 * 3600 });
     } catch (e2) {
+      reportFailure("alert_fallback_failed");
       console.log(JSON.stringify({ event: "alert_fallback_failed", error: String(e2), check: c.name }));
     }
   }

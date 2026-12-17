@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 import { Accelo } from "./accelo";
 import { classify, ISSUE_TYPE, PRIORITY, type Classification } from "./classify";
 import { isDryRun, isOverflow, num, slackUrlFor, testDids, type Env } from "./env";
@@ -59,11 +60,13 @@ export async function sweep(env: Env, now = new Date()): Promise<SweepResult[]> 
           await env.STATE.put(prefix + rec.Id, JSON.stringify({ ...r, at: now.toISOString() }), { expirationTtl: KEEP });
         }
       } catch (e) {
+        reportFailure("recording_failed");
         // Not remembered: the next run retries it.
         results.push({ recordingId: rec.Id, action: "error", detail: String(e) });
       }
     }
   } catch (e) {
+    reportFailure("sweep_failed");
     failure = String(e);
   } finally {
     await env.STATE.delete("lock:sweep");
@@ -229,6 +232,7 @@ async function handle(
         match.contactName = `${person.first} ${person.last}`.trim();
         match.newContact = "created";
       } catch (e) {
+        reportFailure("contact_failed");
         match.newContact = "failed";
         console.log(JSON.stringify({ job: "ticket-sweep", recordingId: rec.Id, contactError: String(e) }));
       }
@@ -296,6 +300,7 @@ async function handle(
     if (!env.SLACK_WEBHOOK_URL) throw new Error("SLACK_WEBHOOK_URL is not set");
     await postSlack(slackUrlFor(env, test), alert(ticketId));
   } catch (e) {
+    reportFailure("ticket_slack_failed");
     detail += ` (Slack alert failed: ${String(e)})`;
     await reportEvent(env, `Couldn't post the Slack alert for ticket #${ticketId}: ${String(e)}`);
   }
@@ -317,6 +322,7 @@ async function fallbackDest(env: Env, agentExt: string): Promise<FallbackDest | 
     const fb = (settings as unknown as { AgentFallback?: { Number?: string; Name?: string } }).AgentFallback;
     return fb?.Number ? { number: fb.Number, name: fb.Name ?? null } : null;
   } catch {
+    reportFailure("fallback_lookup_failed");
     return null;
   }
 }

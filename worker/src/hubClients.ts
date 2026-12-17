@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 import type { Env } from "./env";
 
 /**
@@ -54,6 +55,7 @@ export async function hubClients(env: Env, now = new Date()): Promise<HubClient[
     await env.STATE.put(KV_KEY, JSON.stringify({ at: now.toISOString(), clients }));
     return clients;
   } catch (e) {
+    reportFailure("hub_clients_failed");
     console.log(`hub clients: ${(e as Error).message}; using ${saved ? "the last copy" : "nothing"}`);
     return saved?.clients ?? [];
   }
