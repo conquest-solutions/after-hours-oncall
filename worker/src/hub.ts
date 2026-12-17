@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 import type { Env } from "./env";
 import { addDays, FIELD_EXT, TECH_EXT, type ScheduleEntry } from "./schedule";
 
@@ -101,6 +102,7 @@ export async function syncHub(env: Env, now = new Date()): Promise<HubProbe | nu
   } catch (e) {
     probe = { at: now.toISOString(), status: 0, error: String(e) };
   }
+  if (probe.error !== undefined) reportFailure("hub_sync_error");
   await env.STATE.put("hub:probe", JSON.stringify(probe));
   return probe;
 }

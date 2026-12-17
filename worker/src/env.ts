@@ -1,5 +1,6 @@
 export interface Env {
   STATE: KVNamespace;
+  SENTRY_DSN?: string;
 
   DRY_RUN: string;
   PBX_HOST: string;

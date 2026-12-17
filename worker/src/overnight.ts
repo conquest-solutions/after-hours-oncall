@@ -1,3 +1,4 @@
+import { reportFailure } from "./sentry";
 import { Accelo } from "./accelo";
 import { slackUrlFor, type Env } from "./env";
 import { Pbx, type AgentSettings } from "./pbx";
@@ -109,7 +110,10 @@ export async function applyPromptMode(env: Env, shifts: Shift[], now = new Date(
       await env.STATE.put("prompt:mode", mode);
       return { action: "none", mode };
     }
-    if (!knownPrompt(settings)) return { action: "refused", mode, detail: "the agent's prompt was edited by hand" };
+    if (!knownPrompt(settings)) {
+      reportFailure("prompt_refused");
+      return { action: "refused", mode, detail: "the agent's prompt was edited by hand" };
+    }
     const v = MODES[mode];
     const next: AgentSettings = {
       ...settings,
@@ -130,6 +134,7 @@ export async function applyPromptMode(env: Env, shifts: Shift[], now = new Date(
     console.log(JSON.stringify({ event: "prompt_switched", mode }));
     return { action: "switched", mode };
   } catch (e) {
+    reportFailure("prompt_swap_error");
     // Retries every minute. Slack hears about it after 3 failures in a row (a 3CX blip stays quiet), then once per 2 hours.
     const fails = Number((await env.STATE.get("prompt:fails")) ?? 0) + 1;
     await env.STATE.put("prompt:fails", String(fails), { expirationTtl: 3600 });
@@ -173,7 +178,10 @@ export async function morningReminder(env: Env, now = new Date()): Promise<strin
   const accelo = new Accelo(env);
   const open: OvernightItem[] = [];
   for (const i of list) {
-    const standing = await accelo.issueStanding(i.ticketId).catch(() => "unknown");
+    const standing = await accelo.issueStanding(i.ticketId).catch(() => {
+      reportFailure("standing_failed");
+      return "unknown";
+    });
     if (!["resolved", "closed"].includes(standing)) open.push(i);
   }
   await env.STATE.put(flag, now.toISOString(), { expirationTtl: 3 * 86400 });
