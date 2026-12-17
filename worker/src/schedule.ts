@@ -26,11 +26,11 @@ export const TECH_EXT: Record<string, string> = {
 };
 
 export const SHIFT = {
-  /** Saturday, Sunday and holidays. */
-  dayStart: 8 * 60,
+  /** Saturday, Sunday and holidays (published hours: weekends 9 AM–9 PM, evenings until 9 PM; 2026-12-17). */
+  dayStart: 9 * 60,
   /** Friday evening before a weekend row. */
   fridayStart: 17 * 60,
-  end: 22 * 60,
+  end: 21 * 60,
 };
 
 export interface ScheduleEntry {
@@ -65,8 +65,8 @@ export interface Shift {
 export const shiftMembers = (s: Shift): string[] => [s.ext, s.fieldExt].filter((x): x is string => !!x);
 
 /**
- * Every shift the schedule implies: each date in a row is 8 AM–10 PM; the Friday before a row that starts on
- * a Saturday is 5–10 PM with that row's tech. A date listed in its own row (a holiday) wins over a derived Friday.
+ * Every shift the schedule implies: each date in a row is 9 AM–9 PM; the Friday before a row that starts on
+ * a Saturday is 5–9 PM with that row's tech. A date listed in its own row (a holiday) wins over a derived Friday.
  */
 export function shifts(entries: ScheduleEntry[]): Shift[] {
   const byDate = new Map<string, Shift>();

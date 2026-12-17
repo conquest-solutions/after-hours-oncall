@@ -34,7 +34,7 @@ describe("hubEntries", () => {
     expect(warnings).toEqual([]);
     expect(entries[0]).toEqual({ label: "Weekend", dates: ["2026-12-19", "2026-12-20"], tech: "Thomas Rowlinson", ext: "3001", fieldTech: "Jeremiah Chamlee", fieldExt: "1004" });
     const all = shifts(entries);
-    expect(all.map((s) => `${s.date}@${s.start}`)).toEqual(["2026-12-18@1020", "2026-12-19@480", "2026-12-20@480", "2026-12-25@480"]);
+    expect(all.map((s) => `${s.date}@${s.start}`)).toEqual(["2026-12-18@1020", "2026-12-19@540", "2026-12-20@540", "2026-12-25@540"]);
   });
   it("warns about unknown people, two of a role, and an empty shift", () => {
     const { entries, warnings } = hubEntries([

@@ -32,7 +32,7 @@ export default {
       return;
     }
     ctx.waitUntil(sweep(env).then(() => undefined));
-    // Overnight mode: swap the AI agent's version at 10 PM / 8 AM ET; 8 AM reminder of overnight emergencies.
+    // Overnight mode: swap the AI agent's version at 9 PM / 8 AM ET (9 AM on weekends and holidays); 8 AM reminder of overnight emergencies.
     ctx.waitUntil(savedShifts(env).then((s) => applyPromptMode(env, s)).then(() => undefined, (e) => console.log(JSON.stringify({ event: "prompt_swap_error", error: String(e) }))));
     ctx.waitUntil(morningReminder(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "morning_reminder_error", error: String(e) }))));
     ctx.waitUntil(shiftStartNotice(env).then(() => undefined, (e) => console.log(JSON.stringify({ event: "shift_notice_failed", error: String(e) }))));

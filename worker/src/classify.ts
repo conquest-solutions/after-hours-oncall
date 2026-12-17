@@ -7,7 +7,7 @@ export const PRIORITY = { urgent: 1, high: 2, medium: 3 } as const;
 export type Outcome =
   | "emergency_answered" // a tech or manager picked up
   | "emergency_unanswered" // accepted rate, nobody answered (or quiet hours): page until handled
-  | "emergency_overnight" // 10 PM–8 AM: nobody rung; callback promised in the morning
+  | "emergency_overnight" // overnight (9 PM–8 AM, 9 AM on off days): nobody rung; callback promised in the morning
   | "rate_declined" // asked for emergency, declined the rate: normal ticket
   | "rate_unconfirmed" // asked for emergency, never gave a clear yes/no to the rate: high, Slack heads-up
   | "non_emergency"

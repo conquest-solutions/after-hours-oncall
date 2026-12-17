@@ -10,7 +10,7 @@ import type { CallDetails } from "../src/extract";
 import { renderPrompts } from "../scripts/build-prompts.mjs";
 
 const et = (iso: string) => new Date(iso); // all times below are UTC; ET = UTC-5 in winter
-const holiday = (date: string): Shift => ({ date, start: 480, end: 1320, ext: "3003", tech: "Tim", fieldExt: "1010", fieldTech: "Julian", label: "x" });
+const holiday = (date: string): Shift => ({ date, start: 540, end: 1260, ext: "3003", tech: "Tim", fieldExt: "1010", fieldTech: "Julian", label: "x" });
 
 describe("prompts", () => {
   it("generated file is up to date with docs/ai-agent (run node scripts/build-prompts.mjs)", () => {
@@ -30,17 +30,25 @@ describe("prompts", () => {
 });
 
 describe("promptModeAt", () => {
-  it("day from 8 AM to 10 PM ET", () => {
+  it("day from 8 AM to 9 PM ET on workdays", () => {
     expect(promptModeAt(et("2026-12-16T13:00:00Z"), []).mode).toBe("day"); // Wed 8:00 AM
-    expect(promptModeAt(et("2026-12-17T02:59:00Z"), []).mode).toBe("day"); // Wed 9:59 PM
+    expect(promptModeAt(et("2026-12-17T01:59:00Z"), []).mode).toBe("day"); // Wed 8:59 PM
+  });
+  it("day from 9 AM to 9 PM ET on Saturdays, Sundays and holidays", () => {
+    expect(promptModeAt(et("2026-12-19T13:59:00Z"), [])).toEqual({ mode: "overnight_rate", morning: "2026-12-19" }); // Sat 8:59 AM
+    expect(promptModeAt(et("2026-12-19T14:00:00Z"), []).mode).toBe("day"); // Sat 9:00 AM
+    expect(promptModeAt(et("2026-12-25T13:30:00Z"), [holiday("2026-12-25")]).mode).toBe("overnight_rate"); // Christmas 8:30 AM
+    expect(promptModeAt(et("2026-12-25T14:00:00Z"), [holiday("2026-12-25")]).mode).toBe("day"); // Christmas 9:00 AM
+    expect(promptModeAt(et("2026-12-21T01:59:00Z"), []).mode).toBe("day"); // Sun 8:59 PM
+    expect(promptModeAt(et("2026-12-21T02:00:00Z"), [])).toEqual({ mode: "overnight_norate", morning: "2026-12-21" }); // Sun 9 PM → Mon
   });
   it("overnight without the rate when the morning is a workday", () => {
-    expect(promptModeAt(et("2026-12-17T03:00:00Z"), [])).toEqual({ mode: "overnight_norate", morning: "2026-12-17" }); // Wed 10 PM → Thu
+    expect(promptModeAt(et("2026-12-17T02:00:00Z"), [])).toEqual({ mode: "overnight_norate", morning: "2026-12-17" }); // Wed 9 PM → Thu
     expect(promptModeAt(et("2026-12-17T12:59:00Z"), []).mode).toBe("overnight_norate"); // Thu 7:59 AM
     expect(promptModeAt(et("2026-12-21T04:00:00Z"), []).mode).toBe("overnight_norate"); // Sun 11 PM → Mon
   });
   it("with the rate when the morning is a Saturday, Sunday or sheet holiday", () => {
-    expect(promptModeAt(et("2026-12-19T04:00:00Z"), [])).toEqual({ mode: "overnight_rate", morning: "2026-12-19" }); // Fri 11 PM → Sat
+    expect(promptModeAt(et("2026-12-19T02:00:00Z"), [])).toEqual({ mode: "overnight_rate", morning: "2026-12-19" }); // Fri 9 PM → Sat
     expect(promptModeAt(et("2026-12-20T07:00:00Z"), []).mode).toBe("overnight_rate"); // Sun 2 AM
     expect(promptModeAt(et("2026-12-25T04:00:00Z"), [holiday("2026-12-25")]).mode).toBe("overnight_rate"); // Thu 11 PM → Christmas
     // A Friday 5 PM shift isn't a morning off.
@@ -91,11 +99,11 @@ describe("applyPromptMode", () => {
       return Response.json({ value: [{ Id: 289, AgentSettings: state.s }] });
     });
 
-  it("switches day → overnight at 10 PM, keeps the other settings, and reads back", async () => {
+  it("switches day → overnight at 9 PM, keeps the other settings, and reads back", async () => {
     const { m, env } = mkEnv();
     const state = { s: settings("day") as Record<string, unknown> }; const calls: string[] = [];
     pbxStub(state, calls);
-    const r = await applyPromptMode(env, [], et("2026-12-17T03:00:00Z"));
+    const r = await applyPromptMode(env, [], et("2026-12-17T02:00:00Z"));
     expect(r).toMatchObject({ action: "switched", mode: "overnight_norate" });
     expect(calls).toEqual(["PATCH"]);
     expect(liveMode(state.s as never)).toBe("overnight_norate");
@@ -103,14 +111,14 @@ describe("applyPromptMode", () => {
     expect((state.s.BossInterruptionSettings as { Block: unknown }).Block).toEqual({ Instructions: "", Action: "end" });
     expect(m.get("prompt:mode")).toBe("overnight_norate");
     // Next minute: nothing to do, no 3CX call.
-    expect((await applyPromptMode(env, [], et("2026-12-17T03:01:00Z"))).action).toBe("none");
+    expect((await applyPromptMode(env, [], et("2026-12-17T02:01:00Z"))).action).toBe("none");
     expect(calls).toEqual(["PATCH"]);
   });
   it("won't overwrite a hand-edited prompt", async () => {
     const { env } = mkEnv();
     const state = { s: { ...settings("day"), SystemPrompt: "something else" } as Record<string, unknown> }; const calls: string[] = [];
     pbxStub(state, calls);
-    expect((await applyPromptMode(env, [], et("2026-12-17T03:00:00Z"))).action).toBe("refused");
+    expect((await applyPromptMode(env, [], et("2026-12-17T02:00:00Z"))).action).toBe("refused");
     expect(calls).toEqual([]);
   });
   it("doesn't write when it's already right", async () => {
@@ -123,7 +131,7 @@ describe("applyPromptMode", () => {
   it("PROMPT_SWAP=off does nothing", async () => {
     const { env } = mkEnv();
     (env as unknown as Record<string, string>).PROMPT_SWAP = "off";
-    expect((await applyPromptMode(env, [], et("2026-12-17T03:00:00Z"))).action).toBe("off");
+    expect((await applyPromptMode(env, [], et("2026-12-17T02:00:00Z"))).action).toBe("off");
   });
 });
 

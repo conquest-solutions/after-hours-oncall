@@ -13,11 +13,13 @@ import { easternNow, SHIFT, type Shift } from "./schedule";
 import { esc, postSlack, testTag } from "./slack";
 
 /**
- * Overnight mode (10 PM–8 AM ET, decided 2026-12-14): nobody is rung. The Worker swaps the AI agent's prompt,
- * greeting and Interrupt rule at 10 PM and back at 8 AM. The rate is asked overnight only when the morning
+ * Overnight mode (decided 2026-12-14; hours moved to match the published on-call hours 2026-12-17): nobody is rung
+ * from 9 PM until 8 AM on weekdays, or until 9 AM (the shift start) on Saturdays, Sundays and holidays. The Worker
+ * swaps the AI agent's prompt, greeting and Interrupt rule at 9 PM and back in the morning. The rate is asked overnight only when the morning
  * callback is on a Saturday, Sunday or holiday.
  */
-export const OVERNIGHT_START = 22 * 60;
+export const OVERNIGHT_START = 21 * 60;
+/** Weekday mornings: business hours start. Off mornings end at SHIFT.dayStart (9 AM). */
 export const OVERNIGHT_END = 8 * 60;
 
 /** The day agent's Interrupt rule, as set in 3CX (see docs/ai-agent/setup.md). */
@@ -36,7 +38,7 @@ export const MODES: Record<PromptMode, { prompt: string; first: string; interrup
 const addDay = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const dow = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
-/** Is the morning of `date` off (Sat, Sun, or a holiday in the schedule: a day shift starting at 8 AM)? */
+/** Is the morning of `date` off (Sat, Sun, or a holiday in the schedule: a day shift starting at SHIFT.dayStart)? */
 export function morningOff(date: string, shifts: Shift[]): boolean {
   const d = dow(date);
   if (d === 0 || d === 6) return true;
@@ -46,9 +48,13 @@ export function morningOff(date: string, shifts: Shift[]): boolean {
 /** Which agent version should be live at `at`, and (overnight) the date of the morning callback. */
 export function promptModeAt(at: Date, shifts: Shift[]): { mode: PromptMode; morning: string | null } {
   const { date, minutes } = easternNow(at);
-  if (minutes >= OVERNIGHT_END && minutes < OVERNIGHT_START) return { mode: "day", morning: null };
-  const morning = minutes >= OVERNIGHT_START ? addDay(date) : date;
-  return { mode: morningOff(morning, shifts) ? "overnight_rate" : "overnight_norate", morning };
+  if (minutes >= OVERNIGHT_START) {
+    const morning = addDay(date);
+    return { mode: morningOff(morning, shifts) ? "overnight_rate" : "overnight_norate", morning };
+  }
+  const off = morningOff(date, shifts);
+  if (minutes >= (off ? SHIFT.dayStart : OVERNIGHT_END)) return { mode: "day", morning: null };
+  return { mode: off ? "overnight_rate" : "overnight_norate", morning: date };
 }
 
 /**
@@ -159,7 +165,7 @@ export async function recordOvernight(env: Env, morning: string, item: Overnight
   await env.STATE.put(key, JSON.stringify(list), { expirationTtl: 7 * 86400 });
 }
 
-/** At 8 AM ET (first run 8–10 AM), post the overnight emergencies whose tickets are still open. */
+/** At 8 AM ET every day (first run 8–10 AM), post the overnight emergencies whose tickets are still open. */
 export async function morningReminder(env: Env, now = new Date()): Promise<string | null> {
   const { date, minutes } = easternNow(now);
   if (minutes < OVERNIGHT_END || minutes >= OVERNIGHT_END + 120) return null;

@@ -1,11 +1,12 @@
-# After-Hours AI Agent: overnight instructions (v2, 10 PM–8 AM ET)
+# After-Hours AI Agent: overnight instructions (v2, 9 PM–8 AM ET; until 9 AM on weekends and holidays)
 
-The Worker swaps this in at 10 PM ET and puts `instructions.md` (day) back at 8 AM. Nobody is rung overnight
+The Worker swaps this in at 9 PM ET and puts `instructions.md` (day) back at 8 AM (9 AM on Saturdays, Sundays and
+holidays, when the on-call shift starts). Nobody is rung overnight
 (decided 2026-12-14): the AI takes the details and promises a callback "in the morning", with no time.
 
 Two versions come from this one file:
 - **With rate** (`<!-- rate -->` blocks kept): Friday, Saturday and pre-holiday nights, when the morning callback is on a
-  Saturday, Sunday or holiday (a schedule day that starts at 8 AM).
+  Saturday, Sunday or holiday (a schedule day that starts at 9 AM).
 - **No rate** (`<!-- norate -->` blocks kept): other nights; the callback is in business hours.
 
 The Worker also swaps the greeting (FirstMessage, below) and the agent's "Interrupt" rule, so 3CX can't transfer
@@ -121,7 +122,7 @@ Never treat silence as an emergency.
 
 ---
 
-## Test checklist (call 770-299-4626 after 10 PM ET)
+## Test checklist (call 770-299-4626 after 9 PM ET)
 - [ ] Greeting says "including emergencies", not "connect you"
 - [ ] Non-emergency: same as the day version
 - [ ] Emergency on a no-rate night (Sun–Thu, not before a holiday): no rate question; "call you back in the morning"; no transfer

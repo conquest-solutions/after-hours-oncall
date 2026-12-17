@@ -22,16 +22,17 @@ describe("shifts", () => {
     expect(shiftMembers(all.find((s) => s.date === "2026-02-14")!)).toEqual(["3006"]);
   });
   it("adds the Friday evening before a weekend", () => {
-    expect(all.find((s) => s.date === "2026-12-11")).toMatchObject({ start: 17 * 60, end: 22 * 60, ext: "3003" });
+    expect(all.find((s) => s.date === "2026-12-11")).toMatchObject({ start: 17 * 60, end: 21 * 60, ext: "3003" });
   });
-  it("a holiday wins over the derived Friday (Thanksgiving Friday stays 8 AM)", () => {
-    expect(all.find((s) => s.date === "2026-11-27")).toMatchObject({ start: 8 * 60, ext: "3007" });
+  it("a holiday wins over the derived Friday (Thanksgiving Friday stays 9 AM)", () => {
+    expect(all.find((s) => s.date === "2026-11-27")).toMatchObject({ start: 9 * 60, ext: "3007" });
   });
   it("finds the shift in progress, in Eastern time", () => {
+    expect(shiftAt(all, new Date("2026-12-12T13:59:00Z"))).toBeNull(); // Sat 8:59 AM: overnight
     expect(shiftAt(all, new Date("2026-12-12T14:00:00Z"))).toMatchObject({ date: "2026-12-12", ext: "3003" }); // Sat 9 AM
     expect(shiftAt(all, new Date("2026-12-11T23:00:00Z"))).toMatchObject({ date: "2026-12-11", ext: "3003" }); // Fri 6 PM
     expect(shiftAt(all, new Date("2026-12-11T21:00:00Z"))).toBeNull(); // Fri 4 PM: business hours
-    expect(shiftAt(all, new Date("2026-12-13T03:30:00Z"))).toBeNull(); // Sat 10:30 PM: overnight
+    expect(shiftAt(all, new Date("2026-12-13T02:00:00Z"))).toBeNull(); // Sat 9 PM: overnight
   });
 });
 
@@ -42,9 +43,9 @@ describe("stretches", () => {
       e("Weekend", "2027-01-09", "2027-01-10", "3003", "1010"), e("Weekend", "2027-01-16", "2027-01-17", "3001", "1004"),
     ]));
     expect(st.map((s) => [s.date, s.start, s.endDate, s.end, s.ext, s.fieldExt])).toEqual([
-      ["2027-01-08", 1020, "2027-01-10", 1320, "3003", "1010"],
-      ["2027-01-15", 1020, "2027-01-17", 1320, "3001", "1004"],
-      ["2027-12-24", 480, "2027-12-26", 1320, "3003", "1010"],
+      ["2027-01-08", 1020, "2027-01-10", 1260, "3003", "1010"],
+      ["2027-01-15", 1020, "2027-01-17", 1260, "3001", "1004"],
+      ["2027-12-24", 540, "2027-12-26", 1260, "3003", "1010"],
     ]);
     expect(st[2].label).toBe("Christmas (observed) + Weekend");
   });
@@ -56,7 +57,7 @@ describe("stretches", () => {
     const st = stretches(shifts([e("Weekend", "2027-01-09", "2027-01-10", "3003", "1010")]));
     expect(stretchAt(st, new Date("2027-01-08T21:59:00Z"))).toBeNull(); // Fri 4:59 PM ET
     expect(stretchAt(st, new Date("2027-01-09T07:00:00Z"))?.ext).toBe("3003"); // Sat 2 AM ET
-    expect(stretchAt(st, new Date("2027-01-11T02:59:00Z"))?.ext).toBe("3003"); // Sun 9:59 PM ET
-    expect(stretchAt(st, new Date("2027-01-11T03:00:00Z"))).toBeNull(); // Sun 10 PM ET
+    expect(stretchAt(st, new Date("2027-01-11T01:59:00Z"))?.ext).toBe("3003"); // Sun 8:59 PM ET
+    expect(stretchAt(st, new Date("2027-01-11T02:00:00Z"))).toBeNull(); // Sun 9 PM ET
   });
 });

@@ -28,7 +28,7 @@ webhook for that channel); until then they post in the on-call channel with @cha
 
 ## 3. On-call sync (Worker reads the Conquest Hub)
 - [x] 2026-12-15: the schedule comes from the Hub (hub.csatlanta.com/field/on-call), read every 10 min (`worker/src/hub.ts`).
-      The Google Sheet and its Apps Script are retired; POST /schedule accepts and ignores the old script (200) so its watchdog stays quiet. Friday 5–10 PM and holidays handled.
+      The Google Sheet and its Apps Script are retired; POST /schedule accepts and ignores the old script (200) so its watchdog stays quiet. Friday 5–9 PM and holidays handled.
 - [ ] 2027 shifts need adding in the Hub (none yet). Only warned about on the day, by design.
 - [x] SCHEDULE_TOKEN Worker secret deleted (2026-12-15).
 - [x] Delete the Apps Script triggers on the sheet (Extensions → Apps Script → Triggers). Joe's Google login only. Done 2026-12-17.
@@ -42,20 +42,21 @@ webhook for that channel); until then they post in the on-call channel with @cha
       warns when the app/phone isn't registered. Confirm the status XAPI call on ext 3000 first (needs approval).
       Decided: restore each tech's previous status at shift end (saved at shift start). No registration warning (iPhone-only techs don't always show registered).
       Stretches (decided 2026-12-15): techs go in at the start of a weekend/holiday stretch (e.g. Fri 5 PM) and come out at its
-      end (e.g. Sun 10 PM), not every night. Safe only because overnight the AI agent doesn't transfer: build overnight mode before cutover.
+      end (e.g. Sun 9 PM), not every night. Safe only because overnight the AI agent doesn't transfer: build overnight mode before cutover.
       Now: look-only. The shift-start Slack note lists what the sync would change; nothing in 3CX changes until approved.
 
 ## 4. Decisions still open
 - [ ] Rotate HUB_API_KEY (it was pasted in chat): new key straight into Cloudflare, then `POST /schedule/sync` to check.
 - [x] Health monitor: checks every 5 min (keys, ring group, Hub schedule, today's shift, sweep); Slack alert after 3 failures in a row (blips stay quiet), 2-h reminders, recovery notes; Accelo ticket if Slack fails.
 - [x] Slack note at each shift start: who's on call and who ring group 8010 actually rings (flags a mismatch until the sync is built).
-- [x] Shift hours confirmed: Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM (on-call tech); weeknights 5–10 PM → 8006.
-- [x] Overnight 10 PM–8 AM: nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
+- [x] Shift hours: Fri 5–9 PM, Sat/Sun/holidays 9 AM–9 PM (on-call tech); weeknights 5–9 PM → 8006. Moved 2026-12-17
+      from 10 PM / 8 AM to match the published on-call hours (evenings until 9 PM, weekends 9 AM–9 PM).
+- [x] Overnight 9 PM–8 AM (9 AM on Saturdays, Sundays and holidays): nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
       Slack @channel, 8 AM reminder. See design.md "Overnight emergencies".
 - [x] Overnight rate: ask only when the morning callback is on a Saturday, Sunday or holiday (Fri/Sat/pre-holiday nights).
-- [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 10 PM / 8 AM ET; "overnight emergency"
+- [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 9 PM / 8 AM ET (9 AM on off days); "overnight emergency"
       outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.
-- [x] Test the overnight prompt on 770-299-4626 after 10 PM (checklist in docs/ai-agent/instructions-overnight.md).
+- [x] Test the overnight prompt on 770-299-4626 after 10 PM (now 9 PM) (checklist in docs/ai-agent/instructions-overnight.md).
 - [ ] Paging for an unanswered emergency beyond Slack `@channel` (no mobiles today).
 - [x] What ends queue 8006: kept as Matt Teli's cell (678-770-6393). The Worker treats it as unanswered (@channel) and notes "Sent to Matt Teli's cell" (2026-12-15).
 - [ ] Business-hours overflow (decided 2026-12-15): a second AI agent behind 8003 IT Helpdesk's "On break" route only

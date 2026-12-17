@@ -26,7 +26,7 @@ export interface Env {
   RUN_TOKEN: string;
   /** Conquest Hub API key (X-API-Key): the Worker reads the on-call schedule with it. */
   HUB_API_KEY?: string;
-  /** "off" stops the 10 PM / 8 AM swap of the AI agent's prompt (overnight mode). */
+  /** "off" stops the 9 PM / morning swap of the AI agent's prompt (overnight mode). */
   PROMPT_SWAP?: string;
 
   LOOKBACK_HOURS: string;

@@ -39,7 +39,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
            ├─ not a clear yes → ask once more → still no → NO path
            └─ YES ─▶ "connecting you to our on-call team" → Urgent: Interrupt Boss → ext 5000
                      │
-                     │ OVERNIGHT 10 PM–8 AM (decided 2026-12-14): nobody is rung, no transfer. The AI takes the
+                     │ OVERNIGHT 9 PM–8 AM, 9 AM on off days (2026-12-17): nobody is rung, no transfer. The AI takes the
                      │ details and says the on-call team will call them back in the morning (no time promised).
                      │ ▶ TICKET Urgent + Slack @channel; reminder in Slack at 8 AM (see "Overnight emergencies")
                      ▼
@@ -58,8 +58,9 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 ### 1. On-call sync and status check
 - Reads the Hub on-call schedule every 10 minutes (GET /api/v1/field-service/schedule/on-call?from=&to=, a week back to
   ~13 months ahead) and saves it; a failed read keeps the last good copy. Techs only (decided 2026-12-14).
-- **Shift hours (draft, Joe to confirm):** Friday 5–10 PM (the tech from the following weekend's row);
-  Saturday, Sunday and holidays 8 AM–10 PM. Outside those: weeknights 5–10 PM → 8006; 10 PM–8 AM → quiet hours.
+- **Shift hours (2026-12-17, matching the published on-call hours: "Evenings until 9:00 p.m. and Weekends 9:00 a.m. -
+  9:00 p.m."):** Friday 5–9 PM (the tech from the following weekend's row); Saturday, Sunday and holidays 9 AM–9 PM.
+  Outside those: weeknights 5–9 PM → 8006; 9 PM until 8 AM (9 AM on Saturdays, Sundays and holidays) → quiet hours.
 - On a shift change it sets the **"On-Call" ring group** member to the tech's extension and points ext 5000 at it;
   off shift, ext 5000 → 8006. No mobile numbers are used (techs answer in the 3CX app).
 - A weekend or holiday with nobody in the Hub: calls go to 8006. Warned about on the day only (decided 2026-12-15):
@@ -148,7 +149,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
       ("our team is helping other customers"; same ticket details; emergencies transfer to the managers queue 8006,
       no rate). The Worker sweeps both agents when `OVERFLOW_AGENT_EXT` is set and labels these tickets and Slack posts
       "help desk overflow". The 3CX changes still need approval.
-- [x] **Overnight (10 PM–8 AM ET), decided 2026-12-14:** nobody is woken up, any night. See "Overnight emergencies".
+- [x] **Overnight (9 PM–8 AM ET; until 9 AM on off days), decided 2026-12-14, hours moved 2026-12-17:** nobody is woken up, any night. See "Overnight emergencies".
 - [x] 8006's final step is Matt Teli's mobile (as configured), kept (decided 2026-12-15). 3CX can't tell him answering from
       his cell voicemail, so the Worker never counts an outside leg as answered: an emergency that ends there is "no one
       answered" (Urgent, Slack @channel), and the ticket and Slack post say it was sent to Matt Teli's cell (678-770-6393).
@@ -156,14 +157,14 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
 - [ ] Test: does the AI recognize a call that was sent back to it (the "no one answered" path)?
 - [ ] Add Cloudflare IPv6 ranges to the admin whitelist; then confirm a Worker gets a System Owner token.
 - [ ] Create the Accelo placeholder company "After-Hours – Unmatched Caller".
-- [ ] Confirm shift hours (draft: Fri 5–10 PM; Sat/Sun/holidays 8 AM–10 PM) and quiet hours 10 PM–8 AM.
+- [x] Shift hours (2026-12-17, the published hours): Fri 5–9 PM; Sat/Sun/holidays 9 AM–9 PM; quiet hours 9 PM–8 AM (9 AM on off days).
 - [ ] Fill in the missing 2026 rows (Jun 8–Aug 21).
 - [x] Tech rotation and paired field tech come from the Hub (help desk + field tech both ring, 2026-12-15).
 - [ ] Turn on recording for 8003/8005/8006 (8003 isn't part of this project; ask first).
 
 ## On-call readiness check (and fix)
 
-Requested 2026-12-14. **Only during an on-call shift** (Fri 5–10 PM, Sat/Sun/holidays 8 AM–10 PM). Outside shifts the Worker
+Requested 2026-12-14. **Only during an on-call shift** (Fri 5–9 PM, Sat/Sun/holidays 9 AM–9 PM). Outside shifts the Worker
 doesn't look. Every minute during a shift, the Worker reads both on-call techs' extensions (help desk and field, from the Hub) through the XAPI:
 
 | Check | XAPI field | Must be | If not, the Worker |
@@ -183,17 +184,18 @@ doesn't look. Every minute during a shift, the Worker reads both on-call techs' 
 - Sample on 2026-12-14: 3001 was "Custom 1" and 3007 was "Custom 2". The Worker would set both to Available at shift start.
 - Open: at the end of a shift, put the tech's status back the way it was, or leave it?
 
-## Overnight emergencies (10 PM–8 AM ET)
+## Overnight emergencies (9 PM–8 AM ET; until 9 AM on Saturdays, Sundays and holidays)
 
 Decided 2026-12-14: an emergency that comes in overnight doesn't ring anyone, any night of the week.
-This matches today: the answering service is instructed not to call anyone after 10 PM.
+Hours moved 2026-12-17 to match the published on-call hours (evenings until 9 PM, weekends 9 AM–9 PM). The answering
+service was instructed not to call anyone after 10 PM.
 
 - **What the caller hears:** the normal intake, then "Is this an emergency?". On yes: "Briefly, what's going on?", then
   something like "I've marked this as an emergency. Our on-call team will call you back in the morning." Then the notes
   question and the goodbye. **No time is promised**, and the AI never says "8 AM".
 - **No transfer:** the AI doesn't call the hand-off tool overnight.
 - **How the AI knows it's overnight (built 2026-12-15):** 3CX gives the agent one prompt. Every minute the Worker checks which
-  version should be live and, at 10 PM and 8 AM ET, swaps three settings on ext 8100 together: the prompt, the greeting
+  version should be live and, at 9 PM and in the morning (8 AM ET; 9 AM on Saturdays, Sundays and holidays), swaps three settings on ext 8100 together: the prompt, the greeting
   (FirstMessage) and the "Interrupt" transfer rule (overnight: "Never"), so 3CX can't transfer even on a yes to the rate.
   It reads the agent back to confirm. It never overwrites a prompt that isn't one of the repo's versions (a hand edit).
   A failed switch posts to Slack (once per 2 hours, retrying every minute); the 5-minute health check ("ai-prompt") also
@@ -203,9 +205,10 @@ This matches today: the answering service is instructed not to call anyone after
 - **Ticket:** Emergency / Urgent, marked "overnight: call back in the morning".
 - **Slack:** a post with `@channel` when the call comes in (anyone awake can act), and a reminder at 8 AM listing every
   overnight emergency still open.
-- **Who calls back:** the 8 AM reminder goes to the channel. On weekends and holidays the on-call tech's shift starts at
-  8 AM; on weekdays the help desk opens at 8 AM.
+- **Who calls back:** the 8 AM reminder (every day) goes to the channel. On weekends and holidays the on-call tech's shift
+  starts at 9 AM; on weekdays the help desk opens at 8 AM. A weekend emergency between 8 and 9 AM gets its own @channel
+  post but misses that morning's reminder.
 - **Rate (decided 2026-12-14):** the AI asks the caller to accept the after-hours rate only when the morning callback falls on a
   Saturday, Sunday or holiday (Friday, Saturday and pre-holiday nights). Other nights the callback is in business hours, so no
-  rate question. The Worker picks the right overnight version at 10 PM.
+  rate question. The Worker picks the right overnight version at 9 PM.
 

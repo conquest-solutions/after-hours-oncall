@@ -61,7 +61,7 @@ export function shiftStartMessage(
   if (ok.length) plan.push(`Already Available: ${ok.map(who).join(", ")}`);
   if (unknown.length) plan.push(`Couldn't read status: ${unknown.map(who).join(", ")}`);
   const endAt = s.endDate && s.endDate !== s.date ? `${day(s.endDate)} ${fmt(s.end)}` : fmt(s.end);
-  plan.push(`Keep them in until ${endAt}: nobody is rung overnight (the AI agent doesn't transfer 10 PM–8 AM)`);
+  plan.push(`Keep them in until ${endAt}: nobody is rung overnight (the AI agent doesn't transfer after 9 PM)`);
   plan.push(
     toSet.length
       ? `At ${endAt}: put back ${toSet.map((x) => `${who(x)} → ${status[x]}`).join("; ")}`
@@ -83,7 +83,7 @@ export async function savedShifts(env: Env): Promise<Shift[]> {
 
 export const savedStretches = async (env: Env): Promise<Stretch[]> => stretches(await savedShifts(env));
 
-/** Once per stretch (e.g. Fri 5 PM–Sun 10 PM), when it starts (or the first run after), post who's on call to Slack. Returns the text sent. */
+/** Once per stretch (e.g. Fri 5 PM–Sun 9 PM), when it starts (or the first run after), post who's on call to Slack. Returns the text sent. */
 export async function shiftStartNotice(env: Env, now = new Date()): Promise<string | null> {
   if (!env.SLACK_WEBHOOK_URL) return null;
   const s = stretchAt(await savedStretches(env), now);
