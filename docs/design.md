@@ -41,7 +41,7 @@ AI agent "Conquest After-Hours"   (recorded; greeting says "this call is recorde
                      │
                      │ OVERNIGHT 9 PM–8 AM, 9 AM on off days (2026-12-17): nobody is rung, no transfer. The AI takes the
                      │ details and says the on-call team will call them back in the morning (no time promised).
-                     │ ▶ TICKET Urgent + Slack @channel; reminder in Slack at 8 AM (see "Overnight emergencies")
+                     │ ▶ TICKET Urgent + Slack @channel; reminder in Slack when overnight ends (see "Overnight emergencies")
                      ▼
               ext 5000 forwarding (set by the Worker):
                 weekend/holiday shift → ring group 8010: help desk + field tech's 3CX apps (60 s, Ring All) → no answer/busy/declined → 8006
@@ -203,11 +203,10 @@ service was instructed not to call anyone after 10 PM.
   `docs/ai-agent/instructions.md` (day) and `instructions-overnight.md` (with/without the rate), built into
   `worker/src/prompts.generated.ts` by `node worker/scripts/build-prompts.mjs` (a test fails if they drift).
 - **Ticket:** Emergency / Urgent, marked "overnight: call back in the morning".
-- **Slack:** a post with `@channel` when the call comes in (anyone awake can act), and a reminder at 8 AM listing every
-  overnight emergency still open.
-- **Who calls back:** the 8 AM reminder (every day) goes to the channel. On weekends and holidays the on-call tech's shift
-  starts at 9 AM; on weekdays the help desk opens at 8 AM. A weekend emergency between 8 and 9 AM gets its own @channel
-  post but misses that morning's reminder.
+- **Slack:** a post with `@channel` when the call comes in (anyone awake can act), and a reminder when overnight ends (8 AM
+  on workdays, 9 AM on Saturdays, Sundays and holidays) listing every overnight emergency still open.
+- **Who calls back:** the reminder goes to the channel as the day starts: 9 AM on weekends and holidays, when the on-call
+  tech's shift starts; 8 AM on weekdays, when the help desk opens.
 - **Rate (decided 2026-12-14):** the AI asks the caller to accept the after-hours rate only when the morning callback falls on a
   Saturday, Sunday or holiday (Friday, Saturday and pre-holiday nights). Other nights the callback is in business hours, so no
   rate question. The Worker picks the right overnight version at 9 PM.

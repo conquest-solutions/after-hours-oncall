@@ -155,6 +155,17 @@ describe("morningReminder", () => {
     expect(await morningReminder(env, et("2026-12-17T13:01:00Z"))).toBeNull();
     expect(posts.length).toBe(1);
   });
+  it("waits until 9 AM on Saturdays, Sundays and holidays, so 8–9 AM emergencies are included", async () => {
+    const { m, env } = mkEnv();
+    m.set("accelo:token", "tok");
+    await recordOvernight(env, "2026-12-19", { ticketId: "3", title: "EMERGENCY – OVERNIGHT: Sat 8:30", callback: null });
+    await recordOvernight(env, "2026-12-25", { ticketId: "4", title: "EMERGENCY – OVERNIGHT: Christmas", callback: null });
+    vi.stubGlobal("fetch", async (url: string) => (url.includes("hooks.example") ? new Response("ok") : Response.json({ response: { standing: "open" } })));
+    expect(await morningReminder(env, et("2026-12-19T13:00:00Z"))).toBeNull(); // Sat 8:00 AM: not yet
+    expect(await morningReminder(env, et("2026-12-19T14:00:00Z"))).toContain("#3>"); // Sat 9:00 AM
+    expect(await morningReminder(env, et("2026-12-25T13:30:00Z"), [holiday("2026-12-25")])).toBeNull(); // Christmas 8:30 AM
+    expect(await morningReminder(env, et("2026-12-25T14:00:00Z"), [holiday("2026-12-25")])).toContain("#4>"); // Christmas 9:00 AM
+  });
 });
 
 describe("promptCheck", () => {

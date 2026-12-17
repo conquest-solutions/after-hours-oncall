@@ -170,10 +170,12 @@ export async function recordOvernight(env: Env, morning: string, item: Overnight
   await env.STATE.put(key, JSON.stringify(list), { expirationTtl: 7 * 86400 });
 }
 
-/** At 8 AM ET every day (first run 8–10 AM), post the overnight emergencies whose tickets are still open. */
-export async function morningReminder(env: Env, now = new Date()): Promise<string | null> {
+/**
+ * When overnight ends (8 AM ET on workdays, 9 AM on Saturdays, Sundays and holidays; first run within 2 hours), post the overnight emergencies whose tickets are still open. */
+export async function morningReminder(env: Env, now = new Date(), shifts: Shift[] = []): Promise<string | null> {
   const { date, minutes } = easternNow(now);
-  if (minutes < OVERNIGHT_END || minutes >= OVERNIGHT_END + 120) return null;
+  const at = morningOff(date, shifts) ? SHIFT.dayStart : OVERNIGHT_END;
+  if (minutes < at || minutes >= at + 120) return null;
   const flag = `overnight-reminded:${date}`;
   if (await env.STATE.get(flag)) return null;
   const list: OvernightItem[] = JSON.parse((await env.STATE.get(`overnight:${date}`)) ?? "[]");

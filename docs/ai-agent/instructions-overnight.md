@@ -131,4 +131,4 @@ Never treat silence as an emergency.
 - [ ] Caller says they're upset → an apology and the callback promise before the goodbye, never a bare goodbye
 - [ ] Never says a time
 - [ ] Slack: `@channel` overnight emergency post; Accelo: Emergency / Urgent, "overnight: call back in the morning"
-- [ ] 8 AM: Slack reminder lists the overnight emergencies still open
+- [ ] 8 AM (9 AM weekends/holidays): Slack reminder lists the overnight emergencies still open

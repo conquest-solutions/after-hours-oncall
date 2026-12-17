@@ -52,7 +52,7 @@ webhook for that channel); until then they post in the on-call channel with @cha
 - [x] Shift hours: Fri 5–9 PM, Sat/Sun/holidays 9 AM–9 PM (on-call tech); weeknights 5–9 PM → 8006. Moved 2026-12-17
       from 10 PM / 8 AM to match the published on-call hours (evenings until 9 PM, weekends 9 AM–9 PM).
 - [x] Overnight 9 PM–8 AM (9 AM on Saturdays, Sundays and holidays): nobody is rung. The AI promises a callback "in the morning" (no time). Urgent ticket,
-      Slack @channel, 8 AM reminder. See design.md "Overnight emergencies".
+      Slack @channel, reminder at 8 AM (9 AM on weekends and holidays). See design.md "Overnight emergencies".
 - [x] Overnight rate: ask only when the morning callback is on a Saturday, Sunday or holiday (Fri/Sat/pre-holiday nights).
 - [x] Built 2026-12-15: the Worker swaps the agent's prompt, greeting and Interrupt rule at 9 PM / 8 AM ET (9 AM on off days); "overnight emergency"
       outcome (Emergency / Urgent, Slack @channel); 8 AM reminder of overnight emergencies still open; "ai-prompt" health check.

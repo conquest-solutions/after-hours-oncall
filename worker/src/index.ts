@@ -43,9 +43,9 @@ export default instrument({
       console.log(JSON.stringify({ event: "not_configured", missing }));
     } else {
       start(sweep(env), "sweep_failed");
-      // Overnight mode: swap the AI agent's version at 9 PM / 8 AM ET (9 AM on weekends and holidays); 8 AM reminder of overnight emergencies.
+      // Overnight mode: swap the AI agent's version at 9 PM / 8 AM ET (9 AM on weekends and holidays); reminder of overnight emergencies when overnight ends.
       start(savedShifts(env).then((s) => applyPromptMode(env, s)), "prompt_swap_error", true);
-      start(morningReminder(env), "morning_reminder_error", true);
+      start(savedShifts(env).then((s) => morningReminder(env, new Date(), s)), "morning_reminder_error", true);
       start(shiftStartNotice(env), "shift_notice_failed", true);
       if (minute % 10 === 3) start(syncHub(env), "hub_sync_error", true);
     }
